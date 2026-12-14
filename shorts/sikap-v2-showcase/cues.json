@@ -1,0 +1,218 @@
+[
+  {
+    "f": 0,
+    "file": "sfx/whoosh_soft.wav",
+    "db": -10,
+    "pan": 0.0
+  },
+  {
+    "f": 12,
+    "file": "sfx/step_dirt.wav",
+    "db": -16,
+    "pan": -0.15,
+    "rate": 0.96
+  },
+  {
+    "f": 23,
+    "file": "sfx/step_dirt.wav",
+    "db": -16,
+    "pan": 0.15,
+    "rate": 1.04
+  },
+  {
+    "f": 34,
+    "file": "sfx/step_dirt.wav",
+    "db": -16,
+    "pan": -0.1,
+    "rate": 0.98
+  },
+  {
+    "f": 45,
+    "file": "sfx/step_dirt.wav",
+    "db": -16,
+    "pan": 0.1,
+    "rate": 1.02
+  },
+  {
+    "f": 102,
+    "file": "sfx/whoosh_soft.wav",
+    "db": -14,
+    "pan": 0.2
+  },
+  {
+    "f": 201,
+    "file": "sfx/whoosh_fast.wav",
+    "db": -13,
+    "pan": -0.2
+  },
+  {
+    "f": 222,
+    "file": "sfx/snap.wav",
+    "db": -7,
+    "pan": 0.15
+  },
+  {
+    "f": 243,
+    "file": "sfx/poof_boom.wav",
+    "db": -6,
+    "pan": 0.0
+  },
+  {
+    "f": 330,
+    "file": "sfx/chair_shift.wav",
+    "db": -17,
+    "pan": 0.35,
+    "rate": 0.85
+  },
+  {
+    "f": 402,
+    "file": "sfx/step_wood.wav",
+    "db": -15,
+    "pan": -0.15,
+    "rate": 0.95
+  },
+  {
+    "f": 414,
+    "file": "sfx/step_wood.wav",
+    "db": -15,
+    "pan": 0.15,
+    "rate": 1.05
+  },
+  {
+    "f": 425,
+    "file": "sfx/step_wood.wav",
+    "db": -15,
+    "pan": -0.1,
+    "rate": 0.98
+  },
+  {
+    "f": 436,
+    "file": "sfx/step_wood.wav",
+    "db": -15,
+    "pan": 0.1,
+    "rate": 1.02
+  },
+  {
+    "f": 510,
+    "file": "sfx/chest_open.wav",
+    "db": -9,
+    "pan": -0.25
+  },
+  {
+    "f": 608,
+    "file": "sfx/brass_clink.wav",
+    "db": -9,
+    "pan": -0.15
+  },
+  {
+    "f": 700,
+    "file": "sfx/brass_clink.wav",
+    "db": -14,
+    "pan": -0.1,
+    "rate": 1.12
+  },
+  {
+    "f": 731,
+    "file": "sfx/chair_shift.wav",
+    "db": -11,
+    "pan": 0.25
+  },
+  {
+    "f": 774,
+    "file": "sfx/whoosh_fast.wav",
+    "db": -11,
+    "pan": 0.0
+  },
+  {
+    "f": 850,
+    "file": "sfx/blade_ring.wav",
+    "db": -9,
+    "pan": -0.1
+  },
+  {
+    "f": 924,
+    "file": "sfx/poof_boom.wav",
+    "db": -13,
+    "pan": 0.0,
+    "rate": 0.78,
+    "max": 0.4
+  },
+  {
+    "f": 963,
+    "file": "sfx/anime_swell.wav",
+    "db": -9,
+    "pan": 0.0
+  },
+  {
+    "f": 1055,
+    "file": "sfx/blade_ring.wav",
+    "db": -12,
+    "pan": 0.15,
+    "rate": 0.88
+  },
+  {
+    "f": 1136,
+    "file": "sfx/whoosh_fast.wav",
+    "db": -6,
+    "pan": -0.2,
+    "rate": 0.82
+  },
+  {
+    "f": 1142,
+    "file": "sfx/wood_cleave.wav",
+    "db": -5,
+    "pan": 0.1
+  },
+  {
+    "f": 1211,
+    "file": "sfx/whoosh_soft.wav",
+    "db": -11,
+    "pan": -0.25
+  },
+  {
+    "f": 1293,
+    "file": "sfx/brass_clink.wav",
+    "db": -11,
+    "pan": -0.15,
+    "rate": 1.05
+  },
+  {
+    "f": 1386,
+    "file": "sfx/whoosh_soft.wav",
+    "db": -12,
+    "pan": 0.25
+  },
+  {
+    "f": 1484,
+    "file": "sfx/whoosh_soft.wav",
+    "db": -11,
+    "pan": -0.2
+  },
+  {
+    "f": 1593,
+    "file": "sfx/whoosh_fast.wav",
+    "db": -11,
+    "pan": 0.2
+  },
+  {
+    "f": 1692,
+    "file": "sfx/wood_cleave.wav",
+    "db": -8,
+    "pan": 0.0,
+    "max": 0.45,
+    "rate": 1.15
+  },
+  {
+    "f": 1768,
+    "file": "sfx/lever_lock.wav",
+    "db": -8,
+    "pan": 0.25
+  },
+  {
+    "f": 1869,
+    "file": "sfx/whoosh_soft.wav",
+    "db": -12,
+    "pan": 0.0,
+    "rate": 0.9
+  }
+]

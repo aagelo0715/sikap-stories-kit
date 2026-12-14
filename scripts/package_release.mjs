@@ -1,0 +1,50 @@
+// PHASE 14 · CLEAN VERSIONED RELEASE ZIP PACKAGER
+// Packages rick-style-short v4.0.0 into a clean release archive excluding node_modules, out, .git, and downloaded binaries.
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf-8"));
+const version = pkg.version || "4.0.0";
+const releaseDir = join(ROOT, "out", "release");
+const stagingParent = join(tmpdir(), `rick_style_short_pkg_${Date.now()}`);
+const staging = join(stagingParent, "rick-style-short");
+const zipPath = join(releaseDir, `rick-style-short-v${version}.zip`);
+
+const EXCLUDE_TOP = new Set(["node_modules", "out", ".git", "public", ".cache"]);
+
+rmSync(stagingParent, { recursive: true, force: true });
+mkdirSync(releaseDir, { recursive: true });
+rmSync(zipPath, { force: true });
+mkdirSync(staging, { recursive: true });
+
+cpSync(ROOT, staging, {
+  recursive: true,
+  filter: (src) => {
+    const rel = src.slice(ROOT.length).replace(/^[\\/]+/, "");
+    if (!rel) return true;
+    const top = rel.split(/[\\/]/)[0];
+    if (EXCLUDE_TOP.has(top)) return false;
+    if (rel.endsWith(".mp4") || rel.endsWith(".wav") || rel.endsWith(".zip")) return false;
+    return true;
+  },
+});
+
+if (process.platform === "win32") {
+  const r = spawnSync("powershell", [
+    "-NoProfile",
+    "-Command",
+    `Compress-Archive -Path '${staging}' -DestinationPath '${zipPath}' -Force`,
+  ], { stdio: "inherit" });
+  if (r.status !== 0) throw new Error("Compress-Archive failed");
+} else {
+  const r = spawnSync("zip", ["-r", zipPath, "rick-style-short"], { cwd: releaseDir, stdio: "inherit" });
+  if (r.status !== 0) throw new Error("zip failed");
+}
+
+rmSync(stagingParent, { recursive: true, force: true });
+if (!existsSync(zipPath)) throw new Error("Release ZIP not created");
+console.log(`Created release package: ${zipPath} (${(statSync(zipPath).size / 1024).toFixed(1)} KB)`);

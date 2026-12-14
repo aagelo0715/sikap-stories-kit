@@ -1,0 +1,86 @@
+{
+  "version": "1.0.0",
+  "shortId": "sikap-v2-showcase",
+  "composition": "SikapV2ShowcaseClean",
+  "entry": "shorts/sikap-v2-showcase/index.ts",
+  "fps": 30,
+  "scale": 1.0,
+  "updatedAt": "2026-12-14T13:48:30.000Z",
+  "shots": [
+    {
+      "id": "shot_01_meadow_intro",
+      "title": "Beat 1: Meet Kael in sunlit alpine meadow (verified f_0090)",
+      "from": 0,
+      "to": 242,
+      "locked": true,
+      "approvedBy": "user",
+      "approvedAt": "2026-12-14T13:47:51.000Z",
+      "preview": "out/preview_cinema_v3/f_0090.png",
+      "hash": "approved_cinema_v3_f0090",
+      "clip": "cache/shot_01_meadow_intro.mp4"
+    },
+    {
+      "id": "shot_02_snap_cabin",
+      "title": "Beat 2: Finger snap into sunlit 3D timber workshop (verified f_0320)",
+      "from": 243,
+      "to": 508,
+      "locked": true,
+      "approvedBy": "user",
+      "approvedAt": "2026-12-14T13:47:51.000Z",
+      "preview": "out/preview_cinema_v3/f_0320.png",
+      "hash": "approved_cinema_v3_f0320",
+      "clip": "cache/shot_02_snap_cabin.mp4"
+    },
+    {
+      "id": "shot_03_chest_lantern",
+      "title": "Beat 3: Open 3D chest, grip brass lantern & seated chair check (verified f_0635)",
+      "from": 509,
+      "to": 773,
+      "locked": true,
+      "approvedBy": "user",
+      "approvedAt": "2026-12-14T13:47:51.000Z",
+      "preview": "out/preview_cinema_v3/f_0635.png",
+      "hash": "approved_cinema_v3_f0635",
+      "clip": "cache/shot_03_chest_lantern.mp4"
+    },
+    {
+      "id": "shot_04_axe_anime_climax",
+      "title": "Beat 4: Two-hand axe -> Anime Mode -> slice OLD KIT v1.0 sign (verified f_1142)",
+      "from": 774,
+      "to": 1210,
+      "locked": true,
+      "approvedBy": "user",
+      "approvedAt": "2026-12-14T13:47:51.000Z",
+      "preview": "out/preview_cinema_v3/f_1142.png",
+      "hash": "approved_cinema_v3_f1142",
+      "clip": "cache/shot_04_axe_anime_climax.mp4"
+    },
+    {
+      "id": "shot_05_montage_grip_room",
+      "title": "Beat 5A: Flying camera showcase (grip + 3D room + sunlight)",
+      "from": 1211,
+      "to": 1483,
+      "locked": false,
+      "hash": "ready_cinema_v3",
+      "clip": "cache/shot_05_montage_grip_room.mp4"
+    },
+    {
+      "id": "shot_06_montage_cam_lock",
+      "title": "Beat 5B: Flying camera showcase (Rule 13 + anime + CC0 sound + shot-lock)",
+      "from": 1484,
+      "to": 1868,
+      "locked": false,
+      "hash": "ready_cinema_v3",
+      "clip": "cache/shot_06_montage_cam_lock.mp4"
+    },
+    {
+      "id": "shot_07_tagline_hardcut",
+      "title": "Beat 6: Clean hero pose + 'All rendered right on your own PC.'",
+      "from": 1869,
+      "to": 1919,
+      "locked": false,
+      "hash": "ready_cinema_v3",
+      "clip": "cache/shot_07_tagline_hardcut.mp4"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "fps": 30,
+  "shots": [
+    { "a": 0 },
+    { "a": 102 },
+    { "a": 201 },
+    { "a": 243 },
+    { "a": 402 },
+    { "a": 509 },
+    { "a": 731 },
+    { "a": 774 },
+    { "a": 963 },
+    { "a": 1211 },
+    { "a": 1484 },
+    { "a": 1751 },
+    { "a": 1869 }
+  ],
+  "xfade": [],
+  "planned": [
+    [1136, 1158],
+    [1686, 1702]
+  ],
+  "notes": "Declared 12 camera cuts from CAMERA_PLAN.cuts plus intentional 2-3 frame Anime Mode impact flash & split-sign burst windows."
+}

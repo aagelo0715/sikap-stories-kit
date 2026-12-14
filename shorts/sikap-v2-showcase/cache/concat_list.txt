@@ -1,0 +1,7 @@
+file 'shot_01_meadow_intro.mp4'
+file 'shot_02_snap_cabin.mp4'
+file 'shot_03_chest_lantern.mp4'
+file 'shot_04_axe_anime_climax.mp4'
+file 'shot_05_montage_grip_room.mp4'
+file 'shot_06_montage_cam_lock.mp4'
+file 'shot_07_tagline_hardcut.mp4'
