@@ -3,12 +3,13 @@
 // Handles environment mounting, cinematic lighting, character rigs (2D-card/3D-skeleton + dynamic face shade),
 // held props attached to solved IK hands, optional VFX, GPU adapter verification, and captions.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AbsoluteFill, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, cancelRender, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { buildCharacter, disposeCharacter, type Env } from "../kit/character/build";
 import { applySiteLight } from "../kit/character/paint";
+import {loadHairGlb} from "../kit/character/hair_deck";
 import { addSkeletonOverlay, skeletonDebugDefault } from "../kit/character/debug";
 import type { FilmSpec, ShotSpec } from "./schema";
 import { evaluateFilmFrame } from "./film_engine";
@@ -24,6 +25,8 @@ import type { V3 } from "../kit/character/skeleton";
 
 export type FilmStageProps = {
   film: FilmSpec;
+  setReview?: SetBuilder;
+  motionSet?: SetBuilder;
   captions?: boolean;
   skeleton?: boolean;
   /** If true, throws if ANGLE silently fell back to software rendering (SwiftShader). */
@@ -113,10 +116,18 @@ const ShotCanvasInner: React.FC<{
   // Hold render until HDRI environment map has loaded, then advance WebGL frame
   const [readyHandle] = useState(() => delayRender(`film-engine:${shot.shotId}`));
   const clearedRef = useRef(false);
+  const decks=useMemo(()=>shot.characters.map(c=>defaultCharacterRegistry.resolveStyle(c.characterId,c.wardrobeId).hairGlb)
+    .filter(Boolean),[shot]);
+  const [hairReady,setHairReady]=useState(!decks.length);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if(decks.length){
+        try{await Promise.all(decks.map(spec=>loadHairGlb(spec)));}
+        catch(error){if(!cancelled)cancelRender(error);return;}
+        if(!cancelled)setHairReady(true);
+      }
       try {
         await rig.lighting.loadHdri(staticFile);
       } catch {
@@ -137,7 +148,7 @@ const ShotCanvasInner: React.FC<{
       cancelled = true;
       rig.dispose();
     };
-  }, [rig, readyHandle, advance]);
+  }, [rig, readyHandle, advance,decks]);
 
   // Apply deterministic per-frame camera, environment, lighting, and prop transforms synchronously
   if (evalFrame.camera) {
@@ -171,11 +182,12 @@ const ShotCanvasInner: React.FC<{
 
   // Rebuild 2D-card/3D-skeleton characters & VFX cleanly each frame with explicit GPU disposal
   useLayoutEffect(() => {
-    if (!evalFrame.camera) return;
+    if (!evalFrame.camera||!hairReady) return;
     const preset = LIGHTING_PRESETS[shot.lighting];
     const camD = rig.charsGroup.worldToLocal(cam.position.clone());
     const keyDir = rig.lighting.kitLight.sunDir;
     const env: Env = {
+      frame:evalFrame.globalFrame,
       cam: [camD.x, camD.y, camD.z],
       light: [keyDir.x, keyDir.y, keyDir.z],
       ground: 0,
@@ -250,7 +262,40 @@ const WordCaptions: React.FC<{ localFrame: number; words: { t: string; f0: numbe
   );
 };
 
-export const FilmStage: React.FC<FilmStageProps> = ({ film, captions, skeleton, requireHardwareGpu = false }) => {
+export type SetBuilder = (scene: THREE.Scene, gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera,
+  shot: ShotSpec) => {ready: Promise<void>; render: (frame:number) => void; dispose: () => void};
+
+/** One independent, fully loaded scene for each approved-for-review camera setup. */
+const SetReview: React.FC<{build:SetBuilder; frame:ReturnType<typeof evaluateFilmFrame>; persistent?:boolean}> = ({build,frame,persistent}) => {
+  const {scene, gl, camera, advance} = useThree();
+  const rig = useRef<ReturnType<SetBuilder> | null>(null);
+  useFrame(() => rig.current?.render(frame.globalFrame),1);
+  useLayoutEffect(() => {
+    const handle = delayRender("Loading set review assets");
+    const cam = camera as THREE.PerspectiveCamera;
+    const c = frame.camera!;
+    cam.position.set(...c.pos);
+    cam.lookAt(...c.target);
+    cam.rotateZ(THREE.MathUtils.degToRad(c.roll));
+    cam.fov = c.fov;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    const gpu=inspectWebGlAdapter(gl);
+    console.log("SET GPU",gpu.unmaskedRenderer);
+    const set=build(scene,gl,cam,frame.shot!);
+    let alive=true;
+    set.ready.then(()=>{
+      if (!alive) return;
+      rig.current=set;
+      advance(performance.now());
+      continueRender(handle);
+    }).catch(cancelRender);
+    return ()=>{alive=false; rig.current=null; set.dispose(); continueRender(handle);};
+  },[build,persistent?null:frame.shot,scene,gl,camera,advance]);
+  return null;
+};
+
+export const FilmStage: React.FC<FilmStageProps> = ({ film, captions, skeleton, setReview, motionSet, requireHardwareGpu = false }) => {
   const globalFrame = useCurrentFrame();
   const evalFrame = useMemo(() => evaluateFilmFrame(film, globalFrame), [film, globalFrame]);
 
@@ -271,22 +316,23 @@ export const FilmStage: React.FC<FilmStageProps> = ({ film, captions, skeleton, 
   return (
     <AbsoluteFill style={{ backgroundColor: lightPreset.bgColor }}>
       <ThreeCanvas
-        key={shot.shotId}
+        key={motionSet ? film.filmId : shot.shotId}
+        dpr={motionSet && film.qualityProfile==="preview_540p" ? .5 : undefined}
         width={film.width}
         height={film.height}
         shadows
         gl={{ antialias: true, stencil: false, powerPreference: "high-performance" }}
         camera={{ fov: 50, near: 0.05, far: 250 }}
       >
-        <ShotCanvasInner
+        {motionSet ? <SetReview persistent build={motionSet} frame={evalFrame}/> : setReview ? <SetReview build={setReview} frame={evalFrame}/> : <ShotCanvasInner
           film={film}
           shot={shot}
           globalFrame={globalFrame}
           skeleton={skeleton ?? skeletonDebugDefault()}
           requireHardwareGpu={requireHardwareGpu}
-        />
+        />}
       </ThreeCanvas>
-      <LightweightBokehOverlay frame={evalFrame.localFrame} strength={0.28} vignette={0.20} />
+      {!setReview && !motionSet && <LightweightBokehOverlay frame={evalFrame.localFrame} strength={0.28} vignette={0.20} />}
       <VfxOverlay2D frame={evalFrame.localFrame} cues={shot.vfx ?? []} />
       {showCaptions && <CenteredCaptions frame={evalFrame.localFrame} lines={[evalFrame.activeDialogueWords]} yFrac={0.70} fontSize={74} />}
     </AbsoluteFill>

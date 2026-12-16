@@ -6,7 +6,7 @@ import { SCHEMA_VERSION } from "./version";
 
 export type QualityProfileId = "preview_540p" | "rtx2050_4gb" | "master_1080p";
 
-export type EnvironmentId = "filipino_classroom" | "pirate_sloop_legacy" | "filipino_courtyard";
+export type EnvironmentId = "filipino_classroom" | "pirate_sloop_legacy" | "filipino_courtyard" | "philippine_riles";
 
 export type LightingPresetId =
   | "classroom_afternoon"
@@ -287,7 +287,7 @@ export interface ValidationResult {
   issues: ValidationIssue[];
 }
 
-const VALID_ENVS = new Set<EnvironmentId>(["filipino_classroom", "pirate_sloop_legacy", "filipino_courtyard"]);
+const VALID_ENVS = new Set<EnvironmentId>(["filipino_classroom", "pirate_sloop_legacy", "filipino_courtyard", "philippine_riles"]);
 const VALID_LIGHTS = new Set<LightingPresetId>([
   "classroom_afternoon", "classroom_morning", "classroom_dusk", "courtyard_golden",
   "interior_warm_lamp", "nautical_afternoon", "nautical_night", "nautical_dawn",

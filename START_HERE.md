@@ -1,6 +1,24 @@
-# Start Here — `rick-style-short` v3.0 (Three.js + Remotion)
+# Start here · Sikap Stories
 
-Your `rick-style-short` skill has been migrated from Blender Cycles to **Three.js + Remotion** (<1 s/frame), combining `cartoon-shorts-kit` v1.1's code-driven 3D engine with `rick-style-short`'s 31-short measured research, 813-framing camera study, Poly Haven search catalog, and WinkLore's production workflow.
+Work from the `sikap-storiesv2` project root. In Codex, use `rick-style-short`. Follow [SKILL.md](SKILL.md), [RULES.md](RULES.md) and the [production workflow](references/production_workflow.md). For a new machine, start with [transfer setup](TRANSFER_SETUP.md).
+
+For a new video, supply the story or type `start`. For an existing video, open its production sheet and resume at the current checkpoint. See the [Riles example](shorts/tatlong-segundo-sa-riles/PRODUCTION_SHEET.md#current-checkpoint).
+
+## Local checks in PowerShell
+
+Keep the reusable engine, checkers, episode code, baked motion data, shot manifests and reference material in Git. Keep renders under `out/`, and retain local recordings and approved clip caches outside the commit. A new checkout needs the episode audio for a remix. The standalone Riles thumbnail needs only the engine, downloaded maps and a local Impact font. After installing the dependencies, run `.\.venv\Scripts\python.exe scripts/graphic_textures.py` once to populate the 2K maps and sunset environment. See [thumbnail and post captions](references/production_workflow.md#thumbnail-and-post-captions).
+
+```powershell
+$env:Path="$PWD\.venv\Scripts;$PWD\node_modules\.bin;$PWD\node_modules\@remotion\compositor-win32-x64-msvc;$env:Path"
+npm.cmd run typecheck
+npm.cmd run test:upgrades
+```
+
+For a design revision, [package four existing views](references/production_workflow.md#character-review) with `tools/character_review.py`. For a shot revision, [verify its render range](references/production_workflow.md#targeted-revisions) first.
+
+## Legacy Claude Code setup
+
+The following instructions apply only to older Claude Code installations. The current Codex workflow uses the project root and concurrency 1.
 
 ## What you need
 - **Claude Code** on a Windows 11 PC (macOS/Linux should work but are untested).

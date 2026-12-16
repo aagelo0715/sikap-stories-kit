@@ -7,7 +7,44 @@ import { AbsoluteFill } from "remotion";
 import { clamp, smooth } from "./character/motion";
 import type { V3 } from "./character/skeleton";
 
+/** Static 1080 × 1920 poster layer. Geometry and clipping share the same clear ellipse. */
+export const thumbnailOval={cx:564,cy:1100,rx:491,ry:454};
+export function thumbnailRays(){
+  const {cx,cy,rx,ry}=thumbnailOval;
+  const paths:React.ReactNode[]=[];
+  for(let i=0;i<146;i++){
+    const a=(i+.32*Math.sin(i*71))*2*Math.PI/146,c=Math.cos(a),s=Math.sin(a);
+    const outer=Math.min((c>0?1080-cx:-cx)/c,s===0?Infinity:(s>0?1920-cy:-cy)/s)+20;
+    const safe=1/Math.hypot(c/rx,s/ry);
+    const inner=Math.max(safe+3,outer*(.46+.36*Math.abs(Math.sin(i*11.2))));
+    const w=i%7===0?6:1.2+(i%5)*.51;
+    paths.push(React.createElement("path",{key:i,
+      d:`M${cx+c*inner} ${cy+s*inner} L${cx+c*outer-s*w} ${cy+s*outer+c*w} L${cx+c*outer+s*w} ${cy+s*outer-c*w}Z`,
+      fill:i%6===0?"#38172d":i%4===0?"#ffcc69":"#fff8e5",opacity:i%5===0?.76:.38}));
+  }
+  return paths;
+}
+
+export const ThumbnailFocusPass:React.FC=()=>{
+  const h=React.createElement;
+  const {cx,cy,rx,ry}=thumbnailOval;
+  return h("svg",{viewBox:"0 0 1080 1920",style:{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none"}},
+    h("defs",null,h("mask",{id:"poster-clear"},h("rect",{width:1080,height:1920,fill:"white"}),h("ellipse",{cx,cy,rx,ry,fill:"black"}))),
+    h("g",{mask:"url(#poster-clear)"},...thumbnailRays()),
+    h("g",{style:{filter:"drop-shadow(0 0 9px #ff8e21)"}},
+      h("path",{fill:"#ffb529",d:"M -22 1480 Q 325 1970 1104 1350 Q 340 2035 -22 1480Z"}),
+      h("path",{fill:"#fffbd6",d:"M -20 1480 Q 335 1980 1104 1350 Q 310 1988 -20 1480Z"}),
+      h("path",{fill:"#fff2c6",d:"M 92 1631 Q 352 1880 1020 1465 Q 338 1911 92 1631Z"})));
+};
+
 export interface AnimeModeCue {
+  continuousMotion?:boolean;
+  eyeLock?: {start: number; peak: number; end: number; zoom?: number};
+  hitStop?: boolean;
+  rumble?: {from: number; to: number};
+  flash?: boolean;
+  shake?: boolean;
+  slash?: boolean;
   enabled: boolean;
   /** First frame Anime Mode turns on (build-up + swing) */
   fromFrame: number;
@@ -26,6 +63,10 @@ export interface AnimeModeCue {
 }
 
 export interface AnimeModeState {
+  actionFrame: number;
+  eyeZoom: number;
+  eyeFocus: number;
+  held: boolean;
   active: boolean;
   /** Overall envelope 0..1 */
   envelope: number;
@@ -52,8 +93,13 @@ const hash1 = (n: number) => {
 
 /** Pure deterministic evaluator for Anime Mode at frame F (works identically in Three.js, Remotion, and QA). */
 export function evaluateAnimeMode(F: number, cue: AnimeModeCue): AnimeModeState {
+  // Two extra display frames. Keep the offset on subsequent frames to avoid a catch-up jump.
+  const df = F - cue.impactFrame;
+  const delay = cue.enabled && cue.hitStop ? clamp(df, 0, 2) : 0;
+  const actionFrame = F - delay;
   if (!cue.enabled || F < cue.fromFrame || F > cue.toFrame) {
     return {
+      actionFrame, eyeZoom: 1, eyeFocus: 0, held: false,
       active: false,
       envelope: 0,
       flashOpacity: 0,
@@ -73,33 +119,54 @@ export function evaluateAnimeMode(F: number, cue: AnimeModeCue): AnimeModeState 
   const envelope = rampIn * rampOut * intensity;
 
   // 2-3 frame stylized impact flash starting at impactFrame
-  const df = F - cue.impactFrame;
-  const isImpactFlash = df >= 0 && df < flashLen;
+  const eye = cue.eyeLock;
+  const lock = eye ? smooth((F-eye.start)/Math.max(1,eye.peak-eye.start)) *
+    smooth((eye.end-F)/Math.max(1,eye.end-eye.peak)) : 0;
+  const isImpactFlash = cue.flash !== false && df >= 0 && df < flashLen;
   const flashOpacity = isImpactFlash ? (df === 0 ? 0.92 : df === 1 ? 0.68 : 0.34) * intensity : 0;
 
   // Deterministic micro-camera shake (strongest right on impact, decays exponentially over ~14 frames)
-  let shakeAmp = 0.012 * envelope;
+  const r = cue.rumble;
+  const rumble = r ? smooth((F-r.from)/3)*smooth((r.to-F)/3)*intensity : 0;
+  let shakeAmp = 0.012 * envelope * (1-lock) + 0.028 * rumble;
   if (df >= 0 && df <= 16) {
     shakeAmp += 0.075 * Math.exp(-df * 0.24) * intensity;
   }
-  const shakeOffsetM: V3 = [
-    hash1(F * 3 + 1) * shakeAmp,
-    hash1(F * 3 + 2) * shakeAmp * 0.85,
-    hash1(F * 3 + 3) * shakeAmp * 0.35,
+  // Two band-limited oscillations, driven by the presentation clock. No random frame jumps.
+  const wave=(p:number)=>.64*Math.sin(F*.53+p)+.36*Math.sin(F*.92+2*p);
+  if(cue.continuousMotion)shakeAmp*=.68;
+  const osc=(i:number)=>cue.continuousMotion?wave(i):hash1(F*3+i);
+  const shakeOffsetM: V3 = cue.shake === false ? [0,0,0] : [
+    osc(1) * shakeAmp,
+    osc(2) * shakeAmp * 0.85,
+    osc(3) * shakeAmp * 0.35,
   ];
-  const shakeRollDeg = clamp(hash1(F * 7 + 5) * (isImpactFlash ? 3.2 : 1.1) * envelope, -6, 6);
+  const shakeRollDeg = cue.continuousMotion?wave(4)*.79*envelope:clamp(hash1(F * 7 + 5) * (isImpactFlash ? 3.2 : 1.1) * envelope, -6, 6);
 
   return {
     active: true,
     envelope,
     flashOpacity,
     shakeOffsetM,
-    shakeRollDeg,
-    rimIntensityBoost: 1.0 + 0.65 * envelope + (isImpactFlash ? 0.8 : 0),
+    actionFrame, held: delay > 0 && df <= 2,
+    eyeZoom: cue.continuousMotion ? Math.pow(eye?.zoom ?? 2.4,lock) : 1 + lock * ((eye?.zoom ?? 2.4) - 1), eyeFocus: lock,
+    shakeRollDeg: cue.shake === false ? 0 : shakeRollDeg * (1-lock),
+    rimIntensityBoost: 1.0 + 0.65 * envelope + (isImpactFlash ? 0.8 : 0) + lock * 1.4,
     rimColorHex: isImpactFlash ? (cue.accentColor ?? "#FFE066") : (cue.rimColor ?? "#FF7844"),
-    speedLinePhase: (F % 6) * 0.14,
+    speedLinePhase: cue.continuousMotion?.008*Math.sin(F*.085):(F % 6) * 0.14,
     isImpactFlash,
   };
+}
+
+/** Apply after evaluating the unshaken shot. All inputs are absolute, not cumulative. */
+export function applyActionCamera(camera: THREE.PerspectiveCamera, state: AnimeModeState,
+  shot: {position:THREE.Vector3; target:THREE.Vector3; eyes:THREE.Vector3; zoom?:number; rollDeg?:number}) {
+  camera.position.copy(shot.position).add(new THREE.Vector3(...state.shakeOffsetM));
+  camera.zoom = (shot.zoom ?? 1)*state.eyeZoom;
+  camera.lookAt(shot.target.clone().lerp(shot.eyes,state.eyeFocus));
+  camera.rotateZ(THREE.MathUtils.degToRad((shot.rollDeg ?? 0)+state.shakeRollDeg));
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
 }
 
 /** Shifts a Three.js scene's directional light & contrast rim dramatically while Anime Mode is active. */
@@ -135,7 +202,7 @@ export interface AnimeSpeedWedge {
 export const ANIME_DEAD_ZONE = {
   /** Oval X radius fraction of frame width (38% = 410 px on 1080w -> eyes/head 100% clear!) */
   rxFrac: 0.38,
-  /** Oval Y radius fraction of frame height (35% = 672 px on 1920h) */
+  /** Oval Y radius fraction of frame height. */
   ryFrac: 0.35,
 };
 
@@ -146,13 +213,14 @@ export function buildEdgeFramedSpeedWedges(
   centerXFrac = 0.5,
   centerYFrac = 0.44,
   width = 1080,
-  height = 1920
+  height = 1920,
+  continuous = false
 ): AnimeSpeedWedge[] {
   const cx = width * centerXFrac;
   const cy = height * centerYFrac;
   const rx = width * ANIME_DEAD_ZONE.rxFrac;
   const ry = height * ANIME_DEAD_ZONE.ryFrac;
-  const phase = (frame % 6) * 0.14;
+  const phase = continuous?.008*Math.sin(frame*.085):(frame % 6) * 0.14;
   const lineCount = 44;
 
   return Array.from({ length: lineCount }, (_, i) => {
@@ -161,7 +229,7 @@ export function buildEdgeFramedSpeedWedges(
     const sa = Math.sin(a);
     // Exact ray distance to oval dead-zone perimeter + jitter STRICTLY >= 1.02 (never enters dead-zone!)
     const ovalR = (rx * ry) / Math.hypot(ry * ca, rx * sa);
-    const innerMult = 1.03 + (((i * 53 + frame * 17) % 100) / 100) * 0.34;
+    const innerMult = continuous?1.16+.115*Math.sin(i*7.48-frame*.23):1.03 + (((i * 53 + frame * 17) % 100) / 100) * 0.34;
     const innerR = ovalR * innerMult;
     const outerR = Math.hypot(width, height) * 0.85;
 
@@ -178,7 +246,7 @@ export function buildEdgeFramedSpeedWedges(
     const base2Y = cy + sa * outerR - py * halfBaseW;
 
     const fill = i % 5 === 0 ? accentColor : "#FFFDF8";
-    const opacity = (0.48 + 0.36 * (i % 2)) * envelope;
+    const opacity = continuous?(.45+.21*(i%2))*envelope:(0.48 + 0.36 * (i % 2)) * envelope;
 
     return {
       points: `${tipX.toFixed(1)},${tipY.toFixed(1)} ${base1X.toFixed(1)},${base1Y.toFixed(1)} ${base2X.toFixed(1)},${base2Y.toFixed(1)}`,
@@ -213,7 +281,7 @@ export const AnimeModeOverlay: React.FC<{
     st.envelope,
     cue.accentColor ?? "#FFE066",
     centerXFrac,
-    centerYFrac
+    centerYFrac,1080,1920,cue.continuousMotion
   );
 
   const polygons = wedges.map((w, i) =>
@@ -261,7 +329,7 @@ export const AnimeModeOverlay: React.FC<{
 
   // Bright tapered curved Anime Slash Arc sweeping from the axe blade through the sliced board on impact!
   const df = frame - cue.impactFrame;
-  if (df >= 0 && df <= 14) {
+  if ((cue.slash ?? !(cue.eyeLock || cue.hitStop || cue.rumble)) && df >= 0 && df <= 14) {
     const slashFade = Math.max(0, 1 - df / 14);
     const slashOpacity = Math.min(1, slashFade * 1.15) * (cue.intensity ?? 1.0);
     const slashGradId = `animeSlashGrad_${cue.fromFrame}`;

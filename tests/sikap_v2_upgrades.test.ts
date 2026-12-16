@@ -6,6 +6,8 @@
 //           (5) kit/camera_moves.ts Rule 13 flying cameras + kit/anime_mode.ts 3-frame flash/shake,
 //           (6) kit/shot_lock.ts shots_lock.json partial re-render + centered y=70% captions.
 import * as THREE from "three";
+import {cinemaTests} from "./cinema.test";
+import {actionTests} from "./action.test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +15,7 @@ import { solvePose, type Pose3 } from "../kit/character/skeleton";
 import { INK, HAND_INK, paintMat } from "../kit/character/paint";
 import { backness } from "../kit/character/hats";
 import { buildCharacter, type Style3 } from "../kit/character/build";
-import { makeSculptedHair, type HairPreset } from "../kit/character/hair";
+import { ANIME_HAIR,makeSculptedHair, type HairPreset } from "../kit/character/hair";
 import { buildSealedWindowUnit } from "../kit/builder";
 import { attachPropToHand, attachPropTwoHands, measureSeatedFurnitureClearance } from "../kit/grip";
 import { PROP_INK_HEX, addPropInkOutline } from "../kit/prop_ink";
@@ -222,6 +224,40 @@ for (const pr of presets) {
 }
 record("11_sculpted_hair_4_presets_zero_cones", presetsOk && totalCones === 0, `presets=${presets.length}, rawCones=${totalCones}`);
 
+// Read the rendered materials and actual vertex positions, independently of metadata.
+for(const preset of [...ANIME_HAIR,...presets]){
+  const short=(!preset.includes("female")&&!preset.includes("curtain")&&!preset.includes("braid"))||preset.endsWith("pixie");
+  let matte=true,compact=true,blades=0,contours=0,sections=true,maxRadius=0;
+  for(const frame of [0,27,1068]){
+    const hair=makeSculptedHair({preset,color:"#261924"},[-1,1,0],frame);
+    hair.updateMatrixWorld(true);
+    hair.traverse(m=>{
+      if(!(m instanceof THREE.Mesh))return;
+      const mat=m.material;
+      if(mat instanceof THREE.MeshBasicMaterial){
+        contours++;
+        matte &&= m.name==="cap_ink"&&mat.color.getHex()===0x1a110e;
+      }else matte &&=mat instanceof THREE.MeshStandardMaterial&&mat.roughness>=.88&&mat.metalness===0&&mat.envMapIntensity<=.25;
+      const p=m.geometry.attributes.position,v=new THREE.Vector3();
+      if(short)for(let i=0;i<p.count;i++){
+        v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);
+        if(v.y>=0)maxRadius=Math.max(maxRadius,Math.hypot(v.x,v.y/.93,v.z));
+      }
+      if(m.name!=="creased_lock")return;
+      blades++;
+      const at=(i:number)=>new THREE.Vector3().fromBufferAttribute(p,i);
+      for(let i=0;i<p.count;i+=5){
+        const across=at(i+3).sub(at(i)),width=across.length();
+        const ratio=at(i+2).sub(at(i+4)).cross(across).length()/(width*width);
+        sections &&= ratio>=.25&&ratio<=.35;
+      }
+    });
+  }
+  compact=!short||maxRadius<=.540001;
+  record("hair "+preset,matte&&compact&&sections&&blades>0&&contours===3,
+    `matte=${matte} blades=${sections} contours=${contours/3}`+(short?` upper lift=${((maxRadius/.5-1)*100).toFixed(2)}%`:""));
+}
+
 // 12. Upgrade 3: Architectural Integrity Gate — sealed window passes, unsealed header void fails!
 const archOkScene = new THREE.Scene();
 archOkScene.environment = goodScene.environment;
@@ -263,8 +299,13 @@ const stgGood = checkCharacterStaging({
 });
 record("13_staging_yaw_front_target_no_popin", !stgBad.pass && stgGood.pass, `badCaught=${!stgBad.pass}, goodPass=${stgGood.pass}`);
 
+async function run(){
+actionTests(record,sleeveSty);
+await cinemaTests(record);
 console.log("=== SIKAP-STORIESV2 PART 1 + CINEMA REALISM UPGRADES QA ===");
 for (const c of checks) console.log(`[${c.pass ? "PASS" : "FAIL"}] ${c.name}: ${c.metric}`);
 const allPass = checks.every((c) => c.pass);
 console.log(`RESULT: ${allPass ? "PASS" : "FAIL"} (${checks.filter((c) => c.pass).length}/${checks.length})`);
-process.exit(allPass ? 0 : 1);
+process.exitCode=allPass?0:1;
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});

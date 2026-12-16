@@ -60,7 +60,7 @@ Purpose: the measured numbers for drawing a 2D card character in the target styl
 - **Painting:** flat base colour with a **soft side-to-side gradient**, a highlight band on the edge facing the light and the shadow on the other edge (table in §8). Few folds, 2-3 strokes each.
 - **Turning:** the **body outline always faces the camera**; the clothes are wrapped on an invisible cylinder that turns; stripes, buttons, tie and pockets slide to one side and **compress near the edge**.
 - **Camera orbit (about 60° in 37 f):** the bean silhouette does not change; lapels and belt slide from the side to the centre; the head stays front-on with both eyes; the hat is redrawn with the new tilt.
-- **Hats and hair:** geometry with volume, 2-3 tones and a highlight streak.
+- **Hats and hair** use a fitted crown, flat tapered blades, a single outer ink contour and restrained matte shading. Check the selected hat, fringe and temple silhouette in the [character review](production_workflow.md#character-review).
 
 ## 8. Colour
 Tones by luminance percentile inside the mask of the dominant colour, picked at full resolution.

@@ -143,6 +143,8 @@ export interface StagingSpec {
   >;
   frontTargets?: FrontTargetCheck[];
   propPopIns?: PropPopCheck[];
+  /** Sole contacts in metres, after applying the ankle/sole offset. */
+  seatedFeet?: Planted[];
 }
 
 function wrapRad(a: number): number {
@@ -154,6 +156,10 @@ export function checkCharacterStaging(spec: StagingSpec): { lines: string[]; pas
   const verdicts: boolean[] = [];
   const N = spec.frames;
   const cutSet = new Set(spec.cuts);
+  if(spec.seatedFeet?.length){
+    const r=checkContacts({frames:N,feet:spec.seatedFeet});
+    out.push(...r.lines);verdicts.push(r.pass);
+  }
 
   for (const y of spec.yawChecks ?? []) {
     const [a, b] = span(y, N);

@@ -102,8 +102,8 @@ export const paintedSky = (scene: THREE.Scene, P: Palette, sunDir: THREE.Vector3
       float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * ns(p); p *= 2.03; a *= 0.5; } return v; }
-      void main(){ vec3 d = normalize(vD); float h = clamp(d.y, 0.0, 1.0); vec3 c = mix(uH, uA, pow(h, 0.45));
-        float s = max(dot(d, normalize(uS)), 0.0);
+      void main(){ vec3 d = normalize(vD); float h = clamp(d.y, 0.0, 1.0); vec3 c = mix(uH, uA, pow(max(h,1e-4), 0.45));
+        float s = clamp(dot(d, normalize(uS)), 1e-4, 1.0);
         // clouds: painted cumulus, white with a blue-grey base, thinner towards the horizon; the sun gilds their edge
         vec2 uv = d.xz / max(d.y + 0.12, 0.05) * 1.3;
         float n = fbm(uv * 0.9 + vec2(3.1, 1.7)), m = smoothstep(0.52, 0.72, n) * smoothstep(0.0, 0.12, d.y);
@@ -462,6 +462,12 @@ const cornerAoTex = (() => {
   };
 })();
 
+export function addFurnitureLegShadows(parent:THREE.Object3D,halfWidth:number,halfDepth:number,y=0){
+  for(const x of [-halfWidth,halfWidth])for(const z of [-halfDepth,halfDepth]){
+    const m=contactShadow(parent,x,y,z,.107,.102,.54);
+    m.userData.furnitureContactShadow=m.userData.noInk=true;
+  }
+}
 export function addRoomCornerAO(
   parent: THREE.Object3D,
   opts: { width: number; height: number; depth: number; color?: string; opacity?: number; bandM?: number }

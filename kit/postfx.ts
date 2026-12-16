@@ -11,13 +11,14 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 export interface PostFxOpts {
+  samples?:number;
   /** Initial focus distance in metres (updated dynamically every frame to active hero world position!) */
   focusDistance?: number;
   /** Shallow DoF aperture (default 0.00048: creamy background blur while hero & held props stay razor-sharp) */
   aperture?: number;
   /** Max bokeh blur radius (default 0.0075 so character ink lines never smear) */
   maxblur?: number;
-  /** Selective bloom threshold strictly above diffuse lit skin/walls (default 1.18 — never trips >35% near-white!) */
+  /** Selective bloom threshold strictly above diffuse lit skin/walls (default 1.22 — never trips >35% near-white!) */
   bloomThreshold?: number;
   /** Subtle selective bloom strength (default 0.24) */
   bloomStrength?: number;
@@ -74,6 +75,10 @@ const SanitizeHdrShader = {
   `,
 };
 
+export class SanitizeHdrPass extends ShaderPass {
+  constructor(){super(SanitizeHdrShader);}
+}
+
 const VignetteGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -123,7 +128,7 @@ export function createCinemaPostFx(
   // HalfFloat render target preserves HDR highlights (>1.0) for selective bloom while keeping VRAM tiny!
   const rt = new THREE.WebGLRenderTarget(w, h, {
     type: THREE.HalfFloatType,
-    samples: 0,
+    samples: Math.min(opts.samples??0,gl.capabilities.maxSamples),
   });
   const composer = new EffectComposer(gl, rt);
   composer.setPixelRatio(1);
@@ -134,7 +139,7 @@ export function createCinemaPostFx(
 
   // Defense-in-depth NaN/Inf sanitizer BEFORE BokehPass & UnrealBloomPass so ANGLE D3D11 FP16
   // never propagates a single NaN/Inf texel into huge black rectangular blur blocks!
-  const sanitizePass = new ShaderPass(SanitizeHdrShader);
+  const sanitizePass = new SanitizeHdrPass();
   composer.addPass(sanitizePass);
 
   let bokehPass: BokehPass | null = null;
@@ -154,7 +159,7 @@ export function createCinemaPostFx(
       new THREE.Vector2(Math.max(2, Math.floor(w / 2)), Math.max(2, Math.floor(h / 2))),
       opts.bloomStrength ?? 0.24,
       opts.bloomRadius ?? 0.42,
-      opts.bloomThreshold ?? 1.18
+      opts.bloomThreshold ?? 1.22
     );
     composer.addPass(bloomPass);
   }
@@ -188,7 +193,7 @@ export function createCinemaPostFx(
     }
 
     if (bokehPass) {
-      const dist = Math.max(0.5, cam.position.distanceTo(heroWorldPos));
+      const dist = Math.max(.5,heroWorldPos.clone().sub(cam.position).dot(cam.getWorldDirection(new THREE.Vector3())));
       const u = bokehPass.uniforms as Record<string, { value: number }>;
       u.focus.value = dist;
       u.aspect.value = cam.aspect;
@@ -211,8 +216,8 @@ export function createCinemaPostFx(
   const dispose = () => {
     bokehPass?.dispose();
     bloomPass?.dispose();
+    sanitizePass.dispose();vignettePass.dispose();outputPass.dispose();
     composer.dispose();
-    rt.dispose();
   };
 
   return { composer, bokehPass, bloomPass, vignettePass, update, render, dispose };

@@ -6,6 +6,32 @@ import { DIM, type Joints, type V3 } from "./character/skeleton";
 
 export type HandSide = "R" | "L";
 
+/** A horizontal yoke resting across the upper back. Local X runs along
+ * the pole, Y is vertical. All inputs/output transforms are in rig units D.
+ * Apply hands to the pose, re-solve IK, then attach in the same D group. */
+export function pinggaSockets(j: Joints, halfSpanD=1.68) {
+  const center = j.shoulderR.clone().lerp(j.shoulderL,.5)
+    .addScaledVector(j.front,-.18).addScaledVector(_up,.075);
+  const along = (d:number) => center.clone().addScaledVector(j.right,d);
+  return {
+    center, handR:along(.86).toArray(), handL:along(-.86).toArray(),
+    buckets:[along(halfSpanD),along(-halfSpanD)] as const,
+    rotation:new THREE.Quaternion().setFromAxisAngle(_up,Math.atan2(j.front.x,j.front.z)),
+  };
+}
+
+export function attachPingga(pole: THREE.Object3D, buckets: [THREE.Object3D,THREE.Object3D],
+  j:Joints, halfSpanD=1.68) {
+  // Bucket origins are the tops of the suspension cords, free to swing.
+  const sockets = pinggaSockets(j,halfSpanD);
+  pole.position.copy(sockets.center);
+  pole.quaternion.copy(sockets.rotation);
+  buckets.forEach((bucket,i)=>bucket.position.copy(sockets.buckets[i]));
+  const gapD = Math.max(j.handR.distanceTo(new THREE.Vector3(...sockets.handR)),
+    j.handL.distanceTo(new THREE.Vector3(...sockets.handL)));
+  return {...sockets,gapD};
+}
+
 export interface GripSocketOpts {
   /** Local offset from hand-ball center in the hand's local frame [right, alongForearm, forward] (metres if dScale provided, else D) */
   offset?: V3;

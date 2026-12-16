@@ -35,6 +35,9 @@ export interface Face {
 }
 
 export interface Pose3 {
+  /** Cloth centre line, in the same D space as the bones. */
+  towelTrail?: V3[];
+  rolling?: boolean;
   hips: V3;                   // bottom centre of the bean (shirt hem)
   turn: number;               // body turn (rad); 0 = faces +z
   lean?: [number, number];    // rad, torso lean towards world +x and towards world +z

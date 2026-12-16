@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tatlong Segundo sa Riles · Motion review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#161719;color:#fff7e7;font:15px/1.48 "Segoe UI",Arial,sans-serif}
+main{max-width:1060px;margin:auto;padding:24px}
+header,nav,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-top:4px solid #f6ac58;padding:14px 0 20px}
+p,h1,h2{margin:0}
+h1{font:600 clamp(22px,3vw,30px)/1.3 Georgia,serif}
+h2{font-size:19px}
+.gold,small{color:#ffbe72;font-size:12px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.dim{color:#bec2c5;font-size:14px}
+strong{color:#a5e1d5}
+select,button{font:inherit;background:#24262a;border:1px solid #535458;border-radius:5px;color:#fff7e7;cursor:pointer;padding:7px 12px;max-width:100%}
+button:hover{border-color:#f6ac58}
+:focus-visible{outline:2px solid #ffbe72}
+nav{border-top:1px solid #454447;padding-top:14px}
+#seek{width:100%;margin:14px 0;accent-color:#f9b066;cursor:pointer}
+#position{font-variant-numeric:tabular-nums}
+.panel{margin-top:14px;display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;row-gap:6px}
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;color:#b6babe;font-size:13px}
+.timeline span:nth-child(2){color:#ffbe72;font-weight:bold}
+img{width:100%;display:block}
+.film{position:relative}
+.film:after{content:"";position:absolute;top:0;bottom:0;left:25%;width:25%;box-sizing:border-box;border:2px solid #ffbe72}
+aside{margin-top:17px;padding:16px 0;border-top:1px solid #454447}
+aside p{margin:4px 0}
+footer{font-size:13px;color:#b6babe;margin:10px 0}
+@media(max-width:640px){main{padding:12px}.panel{grid-template-columns:32px minmax(0,1fr)}select,button{padding:5px 8px}small,.timeline{font-size:10px}}
+</style>
+<main>
+<header><div><small>Sikap Stories &nbsp; / &nbsp; Motion review</small><h1>Tatlong Segundo sa Riles</h1></div>
+<div><p class="gold">540 × 960 &nbsp; / &nbsp; 30 fps</p><p class="dim">402 original flags · __COUNT__ in the new scan</p></div></header>
+<nav>
+<div class="line">
+<select aria-label="Shot" id="shot"><option value="">All shots</option></select>
+<select aria-label="Event type" id="kind"><option value="">Both types</option><option>flicker</option><option>pop</option></select>
+<select id="actions" aria-label="Review decision"><option value="">All decisions</option><option>Refine</option><option>Retain</option></select>
+</div>
+<div class="line"><button id="prev">← Back</button><span id="position"></span><button id="next">Next →</button></div>
+</nav>
+<input id="seek" type="range" aria-label="Event number" min="0" max="401" value="0">
+<section id="detail">
+<div class="line"><h2 id="title"></h2><span id="time" class="dim"></span></div>
+<div class="panel"><div></div><div id="labels" class="timeline"></div>
+<small>V1</small><div class="film"><img id="img1" alt="Four original consecutive frames at the detector location"></div>
+<small>V2</small><div class="film"><img id="img2" alt="Four revised frames at the same location"></div></div>
+<aside aria-live="polite"><p id="obs"></p><p><strong id="decision"></strong> &nbsp;<span id="note"></span></p>
+<p id="repeat" class="dim"></p></aside>
+</section>
+<footer>Each row shows the same crop without captions. The amber box marks the flagged frame. A repeat means the same event type and frame with overlapping detector boxes. A missing match can reflect a timing or framing change. Use the arrow keys to browse.</footer>
+</main>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id);
+let list,index=0;
+for(const shot of new Set(data.map(r=>r.shot)))el("shot").add(new Option(shot,shot));
+function show(i){
+ const n=list.length;
+ index=n?(i+n)%n:0;
+ el("position").textContent=n?(index+1)+" of "+n:"No matches";
+ el("seek").max=Math.max(0,n-1);el("seek").value=index;
+ el("detail").hidden=!n;
+ for(const id of ["prev","next","seek"])el(id).disabled=n<2;
+ if(!n)return;
+ const row=list[index];
+ el("title").textContent="#"+row.order+" · "+row.shot+" / "+row.type;
+ el("time").textContent=row.seconds.toFixed(2)+" s    ·    Severity "+row.severity.toFixed(3);
+ el("labels").innerHTML=[-1,0,1,2].map(k=>"<span>f"+(row.frame+k)+"</span>").join("");
+ el("img1").src="data:image/jpeg;base64,"+row.old;
+ el("img2").src="data:image/jpeg;base64,"+row.second;
+ el("obs").textContent=row.observation;
+ el("note").textContent=row.note;
+ el("decision").textContent=row.decision;
+ el("repeat").textContent=row.repeat==="yes"?"V2 detected an overlapping flag at this frame. Severity "+row.new_severity.toFixed(3)+".":"V2 did not repeat this flag at the same frame and location.";
+}
+function filter(){
+ list=data.filter(e=>(!el("kind").value||e.type===el("kind").value)&&(!el("shot").value||e.shot===el("shot").value)&&(!el("actions").value||e.decision===el("actions").value));
+ show(0)
+}
+for(const id of ["kind","actions","shot"])el(id).onchange=filter;
+el("seek").oninput=e=>show(Number(e.target.value));
+el("prev").onclick=()=>show(index-1);
+el("next").onclick=()=>show(index+1);
+document.addEventListener("keydown",e=>{
+ if(["SELECT","INPUT"].includes(e.target.tagName))return;
+ if(e.key==="ArrowRight")show(index+1);
+ if(e.key==="ArrowLeft")show(index-1);
+});
+filter();
+</script></html>

@@ -5,3 +5,24 @@ public/tex/
 public/sky/
 __pycache__/
 *.pyc
+
+# Local setup, exports and shot caches
+.env
+.env.*
+!.env.example
+.cache/
+*.tsbuildinfo
+*.log
+*.mp4
+*.m4a
+*.webm
+shorts/*/cache/
+shorts/*/frames/
+shorts/*/concat_list.txt
+shorts/*/mix_*.wav
+shorts/*/voice_*_preview.mp3
+shorts/*/voice_tl.mp3
+shorts/*/voice_tl.wav
+public/audio/showcase_voice_en.wav
+Thumbs.db
+.DS_Store

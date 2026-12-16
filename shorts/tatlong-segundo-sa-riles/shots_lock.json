@@ -1,0 +1,371 @@
+{
+  "version": "1.0.0",
+  "shortId": "tatlong-segundo-sa-riles",
+  "composition": "TatlongSegundoSaRiles",
+  "entry": "shorts/tatlong-segundo-sa-riles/index.ts",
+  "fps": 30,
+  "scale": 0.5,
+  "updatedAt": "2026-12-15T06:07:31.874Z",
+  "shots": [
+    {
+      "id": "hook",
+      "from": 0,
+      "to": 34,
+      "hash": "bca1c7a87b97aad9669b061d437cc0020e8757b31e9a612531dc507803f03dc3",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/hook.mp4"
+    },
+    {
+      "id": "mockery",
+      "from": 35,
+      "to": 76,
+      "hash": "3021df0bbd7ff32fc7b537933e3a7f528227b58843acd948a5b9d2d9efa78989",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/mockery.mp4"
+    },
+    {
+      "id": "step",
+      "from": 77,
+      "to": 117,
+      "hash": "002ea0f99f2a76c1248e0021f53f49d965fd0d8508ee50f2f8beb9676987c6e3",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/step.mp4"
+    },
+    {
+      "id": "vendor",
+      "from": 118,
+      "to": 181,
+      "hash": "73ff803d59a18e7dca0d9db14000a017f07747aa4970a60ec2a98b5544bc822e",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/vendor.mp4"
+    },
+    {
+      "id": "pail",
+      "from": 182,
+      "to": 223,
+      "hash": "b0c712d03b6f96610eb5421938ec92ad5cc956847107843bad4b34f6efac1adc",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/pail.mp4"
+    },
+    {
+      "id": "load",
+      "from": 224,
+      "to": 258,
+      "hash": "5498b111bf450b4dd3a7f0c6cbd9f12bac8ffe52160686faa975da0b3f3868e9",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/load.mp4"
+    },
+    {
+      "id": "tease",
+      "from": 259,
+      "to": 311,
+      "hash": "8613ae8bc967f568479419c38c67666ab009b281383b96ce633226cde602af57",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/tease.mp4"
+    },
+    {
+      "id": "echo",
+      "from": 312,
+      "to": 347,
+      "hash": "ec47209ce7a586b996a0e109fb1f8e487480332ad9943d8c6fa9bd2f2e5120f3",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/echo.mp4"
+    },
+    {
+      "id": "smile",
+      "from": 348,
+      "to": 405,
+      "hash": "21bf00896dff648d146e94a4a4169d9ae0c15af4fc8ebc007e58be6ac2400b79",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/smile.mp4"
+    },
+    {
+      "id": "walk",
+      "from": 406,
+      "to": 443,
+      "hash": "b40b09ed6fc28b0b9f9744dda2e93dce832cee31fa0a5adc862861b2dd4dba84",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/walk.mp4"
+    },
+    {
+      "id": "sun",
+      "from": 444,
+      "to": 499,
+      "hash": "7069c64de1d375340a8f3de543b28818bc9b047537804664655e70f2cf393d59",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/sun.mp4"
+    },
+    {
+      "id": "horn",
+      "from": 500,
+      "to": 555,
+      "hash": "07fc2faaaba5541931b7a44f685e417ae46c66fd2c0a3b65c653b5481af2cf4c",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/horn.mp4"
+    },
+    {
+      "id": "gate",
+      "from": 556,
+      "to": 589,
+      "hash": "bf11e905675ba1818ecdf1e67617efd54853981ec33f6886810878c645d36e3c",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/gate.mp4"
+    },
+    {
+      "id": "slip",
+      "from": 590,
+      "to": 636,
+      "hash": "2adbb5c95d34cfbec95ba96480a617da4ec71bf4b9a3b297ed0eeb7f42573f1b",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/slip.mp4"
+    },
+    {
+      "id": "jam",
+      "from": 637,
+      "to": 667,
+      "hash": "4842a2a64960fbac8bbb7ce224ded4186ac34110b9381e0041d4b735f053d7be",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/jam.mp4"
+    },
+    {
+      "id": "mother",
+      "from": 668,
+      "to": 707,
+      "hash": "026a2ba378ac05c2995475ea4bd97b9f0ec7c7edccc46936fdf27b740cb5e7ec",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/mother.mp4"
+    },
+    {
+      "id": "fear",
+      "from": 708,
+      "to": 750,
+      "hash": "dcf0d4b9ddbfc253f938c91b447c82fca8dbac50c229edc4bfcf76bcc4839918",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/fear.mp4"
+    },
+    {
+      "id": "map",
+      "from": 751,
+      "to": 800,
+      "hash": "02b70b1f9fe90f9dd91d58ca4034cd442ea622cf5feadbf71a164e5d4ace0dd6",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/map.mp4"
+    },
+    {
+      "id": "countdown",
+      "from": 801,
+      "to": 833,
+      "hash": "7fa8a5bdbe6d0b137c0c7e1fb14c9b05720bf405966c73cb96ede20917b811e5",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/countdown.mp4"
+    },
+    {
+      "id": "resolve",
+      "from": 834,
+      "to": 885,
+      "hash": "8dcaeabfd36541a2e42e850eca98647452c90024a5278858868189fc071a2ee5",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/resolve.mp4"
+    },
+    {
+      "id": "let-go",
+      "from": 886,
+      "to": 924,
+      "hash": "7aa98e722918ad27a3f6ea2f55452505920d63b42dd0f6c0366a7703663380ab",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/let-go.mp4"
+    },
+    {
+      "id": "splash",
+      "from": 925,
+      "to": 970,
+      "hash": "0c26bc44822677b732cd3beb19f8f6a569b0beaa719b924c56ec162dae576f92",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/splash.mp4"
+    },
+    {
+      "id": "droplets",
+      "from": 971,
+      "to": 1002,
+      "hash": "9f20936e1d4fcdc41a85e7699b9a2d1766987627fe10d7babee7950c21c98d6a",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/droplets.mp4"
+    },
+    {
+      "id": "launch",
+      "from": 1003,
+      "to": 1023,
+      "hash": "1786bdbc1520d5402b03420a5cfcdfd43b91700832d33f771ba2d6d73f70c527",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/launch.mp4"
+    },
+    {
+      "id": "sprint",
+      "from": 1024,
+      "to": 1048,
+      "hash": "cb4dd356d32e14679b68d9335ff81929c45f7da5e9ddfe541e8e1ea391c9d8a9",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/sprint.mp4"
+    },
+    {
+      "id": "vault",
+      "from": 1049,
+      "to": 1088,
+      "hash": "75cb1bc300965f6dd3f49d27ead1f5088cb2ae636123440a22a2533ccc45e9fc",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/vault.mp4"
+    },
+    {
+      "id": "charge",
+      "from": 1089,
+      "to": 1137,
+      "hash": "85b4e6ed307eb7c3edb56122bea95f44ebd46db9c34de84ba7ed470a035315bf",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/charge.mp4"
+    },
+    {
+      "id": "rumble",
+      "from": 1138,
+      "to": 1172,
+      "hash": "4f609a83bb870ee505f28dd88fffb3667cf0da4557bd8101dadf55304036dcc0",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/rumble.mp4"
+    },
+    {
+      "id": "lamp",
+      "from": 1173,
+      "to": 1218,
+      "hash": "41eb31111fc801ebf9ef408fcdd3c305a7295bfd3c53c153189abbe02028b326",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/lamp.mp4"
+    },
+    {
+      "id": "child",
+      "from": 1219,
+      "to": 1254,
+      "hash": "20ca2984f1b10f9679a3cd5ad53aed691b96135d028aa8a9a3d553270d9fa498",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/child.mp4"
+    },
+    {
+      "id": "decision",
+      "from": 1255,
+      "to": 1285,
+      "hash": "45e919d5dcc96ee3b93c83af39aa1d5ddb167fbbc80d52a5ae3077ee8382d444",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/decision.mp4"
+    },
+    {
+      "id": "dive",
+      "from": 1286,
+      "to": 1312,
+      "hash": "ad4ee72cb25b265f9dc7656db48cb91f88ef16cb677c11418250c622335e2730",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/dive.mp4"
+    },
+    {
+      "id": "catch",
+      "from": 1313,
+      "to": 1323,
+      "hash": "e8a5449b4d949294666c6bd705f3c45140d05ffd3f42aff8e52f460c16cf4efc",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/catch.mp4"
+    },
+    {
+      "id": "tuck",
+      "from": 1324,
+      "to": 1371,
+      "hash": "5e5225678ae3a47b019c8b6c0f34e0dce4fce0d799c19c25ec653ffd6df72b33",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/tuck.mp4"
+    },
+    {
+      "id": "escape",
+      "from": 1372,
+      "to": 1397,
+      "hash": "08bbc96197246f148c17d199b8bfb1cf7aa049731ffb4ead38d029c50b320357",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/escape.mp4"
+    },
+    {
+      "id": "pass",
+      "from": 1398,
+      "to": 1465,
+      "hash": "a7bd8689023f835a753ac8d9016c091c68c4ecf32d6e138e9d2085e9f75893ea",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/pass.mp4"
+    },
+    {
+      "id": "sparks",
+      "from": 1466,
+      "to": 1504,
+      "hash": "94ad47bf5896934f66e27228e7eb3761ab65de26bf52b0f99bfc62adbb289efc",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/sparks.mp4"
+    },
+    {
+      "id": "shelter",
+      "from": 1505,
+      "to": 1545,
+      "hash": "22bbb2ece0066c1b102bcc8048cba361bf65a4b4aadc97993e2eb74990f2c6ee",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/shelter.mp4"
+    },
+    {
+      "id": "silence",
+      "from": 1546,
+      "to": 1593,
+      "hash": "3b1ffe590af28696d23f13754df1ffe916219452354d7d9cfe984bba3c625760",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/silence.mp4"
+    },
+    {
+      "id": "quiet",
+      "from": 1594,
+      "to": 1623,
+      "hash": "fb392c53d0121c4bb2d88d02314eb09bc1244bc07369a82429bd5afb466aaacc",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/quiet.mp4"
+    },
+    {
+      "id": "knees",
+      "from": 1624,
+      "to": 1699,
+      "hash": "bd5ed534c9b5d4a99d82ffd5c993d537dabed590666ee801e9f1b2f9734563f9",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/knees.mp4"
+    },
+    {
+      "id": "relief",
+      "from": 1700,
+      "to": 1738,
+      "hash": "1a48900204da5233200cd8293396200c27ed8ece6d22b4cca61b11b29d2b5ca3",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/relief.mp4"
+    },
+    {
+      "id": "turtle",
+      "from": 1739,
+      "to": 1789,
+      "hash": "c4875866a7df3703ab1d085f9cfe104874b3e5433e54d1e17b7130b54661dbd9",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/turtle.mp4"
+    },
+    {
+      "id": "together",
+      "from": 1790,
+      "to": 1858,
+      "hash": "b93aa88934d2875c4921938a9c113413bff4172d7078dff274c5c3ba4b5c6647",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/together.mp4"
+    },
+    {
+      "id": "loop",
+      "from": 1859,
+      "to": 1926,
+      "hash": "d484306430c839e9b68016aa5cc04400e09a161969838e7e67d5fb5f869bf4a1",
+      "locked": false,
+      "clip": "../../out/riles/rev2/shots/loop.mp4"
+    }
+  ]
+}

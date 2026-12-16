@@ -93,13 +93,19 @@ export function addPropInkOutline(
     if (!mt || mt.transparent || mt.isShaderMaterial || !me.visible) continue;
     if (opts.filter && !opts.filter(me)) continue;
     inkNormals(me.geometry);
-    const out = new THREE.Mesh(me.geometry, mat);
+    const out = me instanceof THREE.InstancedMesh
+      ? new THREE.InstancedMesh(me.geometry, mat, me.count)
+      : new THREE.Mesh(me.geometry, mat);
+    if (out instanceof THREE.InstancedMesh && me instanceof THREE.InstancedMesh) {
+      out.instanceMatrix = me.instanceMatrix;
+    }
     out.userData.isInk = true;
     out.castShadow = false;
     out.receiveShadow = false;
     out.frustumCulled = me.frustumCulled;
     out.renderOrder = me.renderOrder;
     out.onBeforeRender = (r) => {
+      if (out instanceof THREE.InstancedMesh && me instanceof THREE.InstancedMesh) out.count = me.count;
       r.getDrawingBufferSize(_res);
     };
     me.add(out);
@@ -110,7 +116,10 @@ export function addPropInkOutline(
     outlines,
     material: mat,
     dispose: () => {
-      for (const o of outlines) o.parent?.remove(o);
+      for (const o of outlines) {
+        o.removeFromParent();
+        if (o instanceof THREE.InstancedMesh) o.dispose();
+      }
       mat.dispose();
     },
   };

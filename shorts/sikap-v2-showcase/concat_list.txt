@@ -1,7 +1,0 @@
-file 'C:/xampp/htdocs/pmosched/sikap-storiesv2/shorts/sikap-v2-showcase/cache/shot_01_meadow_intro.mp4'
-file 'C:/xampp/htdocs/pmosched/sikap-storiesv2/shorts/sikap-v2-showcase/cache/shot_02_snap_cabin.mp4'
-file 'C:/xampp/htdocs/pmosched/sikap-storiesv2/shorts/sikap-v2-showcase/cache/shot_03_chest_lantern.mp4'
-file 'C:/xampp/htdocs/pmosched/sikap-storiesv2/shorts/sikap-v2-showcase/cache/shot_04_axe_anime_climax.mp4'
-file 'C:/xampp/htdocs/pmosched/sikap-storiesv2/shorts/sikap-v2-showcase/cache/shot_05_montage_grip_room.mp4'
-file 'C:/xampp/htdocs/pmosched/sikap-storiesv2/shorts/sikap-v2-showcase/cache/shot_06_montage_cam_lock.mp4'
-file 'C:/xampp/htdocs/pmosched/sikap-storiesv2/shorts/sikap-v2-showcase/cache/shot_07_tagline_hardcut.mp4'

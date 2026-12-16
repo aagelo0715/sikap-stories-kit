@@ -6,6 +6,7 @@
 //  4. FAIL if dust particles use hard-edged polygon meshes (SphereGeometry/IcosahedronGeometry) OR
 //     if Anime Mode speed lines enter the hero face dead-zone oval!
 import * as THREE from "three";
+import {RoundedBoxGeometry} from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { buildEdgeFramedSpeedWedges } from "../kit/anime_mode";
 
 export interface RealismGateCheckResult {
@@ -20,7 +21,9 @@ export interface RealismGateReport {
   lines: string[];
 }
 
-const ORGANIC_OR_PROP_RE = /(tree|pine|spruce|mountain|peak|plant|fern|lantern|tool|rug|rock|boulder|crate|chest|chair|workbench)/i;
+// Match object labels, including camelCase, without interpreting "alpine" as a pine.
+const STRICT_RE=/(?:^|[^a-z])(tree|pine|spruce|mountain|peak|plant|fern|(?:hero|foreground|held)[_ -]?prop)s?(?=[^a-z]|$)/i;
+const FURNISHINGS=/(lantern|tool|rug|rock|boulder|crate|chest|chair|workbench)/i;
 
 export function runRealismGate(opts: {
   scene: THREE.Scene;
@@ -45,14 +48,15 @@ export function runRealismGate(opts: {
       cur = cur.parent;
     }
     const pathStr = names.reverse().join("/");
-    if (!ORGANIC_OR_PROP_RE.test(pathStr)) return;
-    if (mesh.userData.allowPrimitive) return;
+    const strict=STRICT_RE.test(pathStr.replace(/([a-z])([A-Z])/g,"$1_$2"))||mesh.userData.heroProp===true;
+    if (!strict&&!FURNISHINGS.test(pathStr)) return;
+    if (mesh.userData.allowPrimitive&&!strict) return;
 
     const geoType = mesh.geometry?.type ?? "";
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const hasFlatShading = mats.some((m) => Boolean((m as THREE.MeshStandardMaterial)?.flatShading));
     const hasNoTexSolidBox =
-      geoType === "BoxGeometry" &&
+      geoType === "BoxGeometry" && !(mesh.geometry instanceof RoundedBoxGeometry) &&
       mats.every((m) => {
         const std = m as THREE.MeshStandardMaterial;
         return !std?.map && !std?.normalMap;
@@ -60,9 +64,9 @@ export function runRealismGate(opts: {
 
     if (geoType === "ConeGeometry" && hasFlatShading) {
       bannedHits.push(`${pathStr} (flat-shaded ConeGeometry)`);
-    } else if (geoType === "ConeGeometry" && /(tree|pine|spruce|mountain|plant|fern)/i.test(pathStr)) {
+    } else if (geoType === "ConeGeometry" && strict) {
       bannedHits.push(`${pathStr} (raw ConeGeometry organic)`);
-    } else if (hasNoTexSolidBox && /(rug|rock|boulder|tree|plant|lantern)/i.test(pathStr)) {
+    } else if (hasNoTexSolidBox && (strict||/(rug|rock|boulder|tree|plant|lantern)/i.test(pathStr))) {
       bannedHits.push(`${pathStr} (untextured BoxGeometry primitive)`);
     }
   });
@@ -99,13 +103,15 @@ export function runRealismGate(opts: {
 
   // 3) Planted character feet MUST have grounded contact shadows (`userData.footContactShadow`)
   const chars = opts.characterGroups ?? [];
-  let footShadows = 0;
+  let footShadows = 0, missing=0;
   for (const ch of chars) {
+    const previous=footShadows;
     ch.traverse((o) => {
-      if (o.userData?.footContactShadow) footShadows++;
+      if (o.visible&&o.userData?.footContactShadow) footShadows++;
     });
+    missing+=Math.max(0,(ch.userData.plantedFootCount??1)-(footShadows-previous));
   }
-  const footOk = chars.length === 0 || footShadows >= chars.length;
+  const footOk = missing===0;
   checks.push({
     id: "3_foot_contact_shadows",
     status: footOk ? "PASS" : "FAIL",

@@ -32,8 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from loudness import SR, db_to_gain, integrated, normalize, read_audio, samples, stereo, true_peak, write_wav  # noqa: E402
 import sfxlib  # noqa: E402
 
-TARGET_LUFS = -14.0
-CEILING_DBTP = -1.0
+from loudness import TARGET_LUFS, PRE_AAC_CEILING_DBTP as CEILING_DBTP
 GAP_WARN_S = 4.0
 
 
@@ -122,7 +121,7 @@ required pip packages: numpy scipy   (optional: soundfile; non-WAV inputs otherw
     ap.add_argument("--ambience-lu", type=float, default=26.0, help="ambience level under the voice in LU (default 26)")
     ap.add_argument("--fps", type=float, default=30.0, help="frame rate used for cues given in frames (default 30)")
     ap.add_argument("--target", type=float, default=TARGET_LUFS, help="integrated loudness of the mix (default -14 LUFS)")
-    ap.add_argument("--ceiling", type=float, default=CEILING_DBTP, help="true-peak ceiling (default -1 dBTP)")
+    ap.add_argument("--ceiling", type=float, default=CEILING_DBTP, help="true-peak ceiling (default -1.5 dBTP before AAC)")
     a = ap.parse_args()
 
     voice, _ = read_audio(a.voice, SR)
@@ -195,7 +194,7 @@ required pip packages: numpy scipy   (optional: soundfile; non-WAV inputs otherw
     print(f"mix {lm:.1f} LUFS | true peak {tp:.1f} dBTP"
           + (f" | music {lv - lmus:.1f} LU under the voice (after ducking)" if a.music else " | no music"))
     ok = abs(lm - a.target) <= 0.5 and tp <= a.ceiling + 0.05
-    print(("PASS" if ok else "FAIL") + f" loudness/peak (target {a.target:.0f} LUFS, ceiling {a.ceiling:.0f} dBTP)")
+    print(("PASS" if ok else "FAIL") + f" loudness/peak (target {a.target:.0f} LUFS, ceiling {a.ceiling:.1f} dBTP)")
     print(("WARN gaps of more than 4 s with no effect: %s" % gaps) if gaps else "PASS no gap of more than 4 s without an effect")
     if not cues or cues[0]["_t"] > 0.1:
         print("WARN no hit on frame 0: the first frame should land with a sound")

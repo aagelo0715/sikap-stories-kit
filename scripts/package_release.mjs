@@ -14,7 +14,7 @@ const stagingParent = join(tmpdir(), `rick_style_short_pkg_${Date.now()}`);
 const staging = join(stagingParent, "rick-style-short");
 const zipPath = join(releaseDir, `rick-style-short-v${version}.zip`);
 
-const EXCLUDE_TOP = new Set(["node_modules", "out", ".git", "public", ".cache"]);
+const EXCLUDE_TOP = new Set(["node_modules", "out", ".git", "public", ".cache", ".venv", ".codex", ".agents"]);
 
 rmSync(stagingParent, { recursive: true, force: true });
 mkdirSync(releaseDir, { recursive: true });
@@ -28,7 +28,8 @@ cpSync(ROOT, staging, {
     if (!rel) return true;
     const top = rel.split(/[\\/]/)[0];
     if (EXCLUDE_TOP.has(top)) return false;
-    if (rel.endsWith(".mp4") || rel.endsWith(".wav") || rel.endsWith(".zip")) return false;
+    if (/(^|[\\/])(__pycache__|cache|frames|\.env(?:\..*)?)$/.test(rel)) return false;
+    if (/\.(mp4|m4a|mp3|wav|webm|zip|log|pyc)$/i.test(rel)) return false;
     return true;
   },
 });

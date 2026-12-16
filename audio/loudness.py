@@ -13,6 +13,11 @@ Audio reading: WAV through the standard library / scipy; any other format (mp3, 
 Run `python loudness.py FILE` to print the integrated loudness and true peak of a file.
 """
 import os
+
+TARGET_LUFS = -14.0
+AAC_HEADROOM_DB = 0.5
+DELIVERY_CEILING_DBTP = -1.0
+PRE_AAC_CEILING_DBTP = DELIVERY_CEILING_DBTP - AAC_HEADROOM_DB
 import shutil
 import subprocess
 import sys

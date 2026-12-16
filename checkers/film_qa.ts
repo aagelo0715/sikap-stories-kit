@@ -34,6 +34,13 @@ export interface FilmQaReport {
 }
 
 export interface RunFilmQaOptions {
+  /** Procedural productions can supply the same joint and camera evaluator as the renderer. */
+  evaluateFrame?:typeof evaluateFilmFrame;
+  /** Elevation of the supporting surface, e.g. a raised sidewalk. */
+  floorM?:(characterId:string,shotId:string)=>number;
+  /** Explicit choreography for airborne or staggered steps. Check every required contact,
+   * plus penetration and sliding even outside required plants. Undefined uses normal gait QA. */
+  plantSchedule?:(characterId:string,side:"R"|"L",frame:number)=>boolean|undefined;
   /** Optional cache root directory to verify cached PNG frames & hash integrity */
   cacheRootDir?: string;
   renderScale?: number;
@@ -72,7 +79,7 @@ export function runFilmQa(film: FilmSpec, opts: RunFilmQaOptions = {}): FilmQaRe
   // Evaluate all shot frames once so every check measures exact frame-accurate transforms
   const evals: EvaluatedFilmFrame[] = [];
   for (let gf = 0; gf < totalF; gf++) {
-    evals.push(evaluateFilmFrame(film, gf));
+    evals.push((opts.evaluateFrame??evaluateFilmFrame)(film, gf));
   }
 
   // 2 & 3. Foot grounding & foot sliding (uses kit's proven checkContacts v1.1)
@@ -81,19 +88,22 @@ export function runFilmQa(film: FilmSpec, opts: RunFilmQaOptions = {}): FilmQaRe
   let worstLiftMm = 0;
   let worstSlideMm = 0;
   let feetChecksRun = 0;
+  let requiredContacts=0,missedContacts=0;
 
   for (const span of timeline) {
     const shot = film.shots[span.index];
     const feetSpecs: Planted[] = [];
     for (const c of shot.characters) {
       const charFrames = evals.slice(span.globalStart, span.globalEnd);
+      const ground=ANKLE_M+(opts.floorM?.(c.characterId,shot.shotId)??0);
       const anyWalk = charFrames.some((e) => e.characters.get(c.characterId)?.motion.isWalking);
       const minDown = anyWalk ? 0.45 : 0.98;
       for (const side of ["R", "L"] as const) {
+        const choreographed=opts.plantSchedule?.(c.characterId,side,span.globalStart)!==undefined;
         feetSpecs.push({
           name: `${shot.shotId}:${c.characterId}.foot${side}`,
-          minOnGround: minDown,
-          ground: ANKLE_M,
+          minOnGround: choreographed?0:minDown,
+          ground,
           tol: 0.005,
           maxSlide: 0.004,
           foot: (lf) => {
@@ -107,9 +117,13 @@ export function runFilmQa(film: FilmSpec, opts: RunFilmQaOptions = {}): FilmQaRe
           const cf = charFrames[lf].characters.get(c.characterId);
           if (!cf) continue;
           const p = side === "R" ? cf.worldFootR : cf.worldFootL;
-          const dy = p[1] - ANKLE_M;
+          const dy = p[1] - ground;
           if (!cf.motion.isWalking) worstLiftMm = Math.max(worstLiftMm, Math.max(0, dy * 1000));
           const onG = Math.abs(dy) <= 0.005;
+          if(choreographed&&opts.plantSchedule?.(c.characterId,side,span.globalStart+lf)){
+            requiredContacts++;
+            if(!onG){missedContacts++;footGroundPass=false;}
+          }
           if (onG && prevP) {
             worstSlideMm = Math.max(worstSlideMm, Math.hypot(p[0] - prevP[0], p[2] - prevP[2]) * 1000);
           }
@@ -127,7 +141,7 @@ export function runFilmQa(film: FilmSpec, opts: RunFilmQaOptions = {}): FilmQaRe
       }
     }
   }
-  add("foot_grounding", "physical", feetChecksRun > 0 && footGroundPass && worstLiftMm <= 12.0, `worst standing lift ${worstLiftMm.toFixed(1)} mm (<= 12 mm)`);
+  add("foot_grounding", "physical", feetChecksRun > 0 && footGroundPass && worstLiftMm <= 12.0, `worst standing lift ${worstLiftMm.toFixed(1)} mm (<= 12 mm)${requiredContacts?', missed scheduled contacts '+missedContacts+'/'+requiredContacts:''}`);
   add("foot_sliding", "physical", feetChecksRun > 0 && footSlidePass && worstSlideMm <= 4.0, `worst planted slide ${worstSlideMm.toFixed(2)} mm/f (<= 4.0 mm/f)`);
 
   // 4, 5, 6. Hand contact, grip alignment & prop attachment (zero floating held props!)
@@ -417,8 +431,8 @@ export function runFilmQa(film: FilmSpec, opts: RunFilmQaOptions = {}): FilmQaRe
   let detOk = true;
   const sampleFrames = [0, Math.floor(totalF / 3), Math.floor((2 * totalF) / 3), Math.max(0, totalF - 1)];
   for (const sf of sampleFrames) {
-    const a = evaluateFilmFrame(film, sf);
-    const b = evaluateFilmFrame(film, sf);
+    const a = (opts.evaluateFrame??evaluateFilmFrame)(film, sf);
+    const b = (opts.evaluateFrame??evaluateFilmFrame)(film, sf);
     const ha = hashObject({ cam: a.camera, chars: [...a.characters.entries()].map(([k, v]) => [k, v.worldHips, v.worldHandR, v.worldFootR]), props: [...a.props.entries()] });
     const hb = hashObject({ cam: b.camera, chars: [...b.characters.entries()].map(([k, v]) => [k, v.worldHips, v.worldHandR, v.worldFootR]), props: [...b.props.entries()] });
     if (ha !== hb) detOk = false;

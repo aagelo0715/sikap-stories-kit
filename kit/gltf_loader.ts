@@ -59,7 +59,7 @@ export function configurePbrModel(
   root: THREE.Object3D,
   opts: { envMapIntensity?: number; castShadow?: boolean; receiveShadow?: boolean } = {}
 ): void {
-  const baseEnv = opts.envMapIntensity ?? 0.82;
+  const baseEnv = THREE.MathUtils.clamp(opts.envMapIntensity ?? .82,.65,1);
   const cast = opts.castShadow ?? true;
   const recv = opts.receiveShadow ?? true;
   root.traverse((o) => {

@@ -5,6 +5,26 @@ import type { Face } from "./skeleton";
 
 export const INK = "#2B1B12"; // warm dark-brown ink (sikap-storiesv2 Upgrade 4)
 export const HAND_INK = "#2B1B12";
+
+let cotton:THREE.DataTexture;
+/** Mip-filtered, low-amplitude woven normals. No high-frequency diffuse grid. */
+export function cottonMaterial(color:string,map?:THREE.Texture){
+  if(!cotton){
+    const pixels=new Uint8Array(128*128*4);
+    for(let i=0;i<128*128;i++){
+      const x=i%128,y=i>>7;
+      pixels.set([128+22*Math.sin(x*Math.PI/2+.21*Math.sin(y*.49)),
+        128+19*Math.sin(y*Math.PI/2+.19*Math.sin(x*.39)),252,255],4*i);
+    }
+    cotton=new THREE.DataTexture(pixels,128,128);
+    cotton.wrapS=cotton.wrapT=THREE.RepeatWrapping;
+    cotton.generateMipmaps=true;cotton.minFilter=THREE.LinearMipmapLinearFilter;
+    cotton.magFilter=THREE.LinearFilter;cotton.needsUpdate=true;
+  }
+  if(map)map.colorSpace=THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({color:map?"#ffffff":color,map:map??null,
+    normalMap:cotton,normalScale:new THREE.Vector2(.18,.18),roughness:.92,envMapIntensity:.78});
+}
 const FACE_INK = "#2B1B12";
 
 const rgb = (h: string) => { const c = parseInt(h.slice(1), 16); return new THREE.Vector3(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255); };
@@ -20,6 +40,7 @@ void main(){
 }`;
 const FRAG = `
 uniform vec3 uColor; uniform sampler2D uMap; uniform float uUseMap;
+uniform vec3 uEdgeDir, uEdgeColor;
 uniform vec3 uShade; uniform float uBright; uniform float uRim; uniform float uSheen; uniform float uPaint; uniform vec3 uLight; uniform float uSheenBack;
 // site light (neutral by default: 1,1,1 and no lamps = the approved look as it is): colour of the key light on the lit side,
 // tint of the shaded side and up to 2 point lamps (lantern, match) that warm the side facing them
@@ -34,8 +55,8 @@ void main(){
   // painted (uPaint): the shadow edge wobbles like a brush stroke and there is a second shadow patch with an edge; the sheen is a light patch of tone, not a plastic highlight
   float pulse = uPaint * (0.20 * sin(vUv.x * 18.85 + vUv.y * 7.0) * sin(vUv.y * 11.0 + 1.3) + 0.09 * sin(vUv.x * 31.42 + 2.0 + vUv.y * 4.0));
   float nl = dot(N, L) + pulse;
-  float s = smoothstep(0.35, -0.7, nl);            // continuous gradient towards the side away from the light
-  s = max(s, uPaint * 0.8 * smoothstep(-0.02, -0.22, nl));
+  float s = 1.0-smoothstep(-0.7, 0.35, nl);
+  s = max(s, uPaint * 0.8 * (1.0-smoothstep(-0.22, -0.02, nl)));
   vec3 c = base * mix(vec3(1.0), uShade, s);
   c += uBright * smoothstep(0.15, 1.0, nl);          // lit side
   float fres = pow(clamp(1.0 - max(dot(N, V), 0.0), 1e-4, 1.0), 3.0);
@@ -46,8 +67,9 @@ void main(){
   float phiU = (vUv.x - 0.5) * 6.2832, dBk = abs(atan(sin(phiU), cos(phiU))), xBk = clamp((dBk - 1.51) / 0.45, 0.0, 1.0);
   float kBk = uSheenBack * (1.0 - (1.0 - xBk) * (1.0 - xBk));
   if (uPaint > 0.0) c += uSheen * (1.0 - 0.8 * kBk) * smoothstep(mix(0.84, 0.9, kBk), mix(0.92, 0.99, kBk), h + pulse * 0.3) * (base * 0.55 + 0.2);
-  else c += uSheen * pow(max(h, 1e-4), 26.0);          // highlight streak (mug)
+  else c += uSheen * pow(clamp(h, 1e-4, 1.0), 26.0);          // highlight streak (mug)
   c *= mix(uAmbient, uLightColor, smoothstep(-0.15, 0.55, nl));
+  c += uEdgeColor * smoothstep(.28,.78,fres) * smoothstep(.0,.45,dot(N,uEdgeDir));
   for (int i = 0; i < 2; i++) {
     if (uPLF[i] > 0.0) {
       vec3 d = uPLP[i] - vW; float r = length(d), at = 1.0 - smoothstep(0.0, uPLR[i], r);
@@ -62,7 +84,7 @@ void main(){
     c += base * uGrC * (uGrB.z * inside * gap * (0.3 + 0.7 * max(dot(N, -uGrDir), 0.0)));
   }
   if (uSpotF > 0.0) { vec3 d = uSpotP - vW; float r = length(d); c += base * uSpotC * (uSpotF / (1.0 + r * r / (uSpotR * uSpotR))) * smoothstep(-0.25, 0.8, dot(N, d / max(r, 1e-4))); }
-  if (uLinearOutput > 0.5) c = pow(max(c, vec3(1e-4)), vec3(2.2));
+  if (uLinearOutput > 0.5) c = pow(clamp(c, vec3(1e-4), vec3(8.0)), vec3(2.2));
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -76,6 +98,7 @@ export function paintMat(o: PaintOpts): THREE.ShaderMaterial {
       uColor: { value: rgb(o.color ?? "#ffffff") }, uMap: { value: o.map ?? null }, uUseMap: { value: o.map ? 1 : 0 },
       uShade: { value: new THREE.Vector3(...(o.shade ?? [0.92, 0.89, 0.95])) }, uBright: { value: o.bright ?? 0.02 }, uRim: { value: o.rim ?? 0.06 }, uSheen: { value: effectiveSheen }, uSheenBack: { value: o.sheenBack ?? 0 }, uPaint: { value: o.paint ?? 0 },
       uLight: { value: new THREE.Vector3(...o.light) },
+      uEdgeDir: {value: new THREE.Vector3()}, uEdgeColor: {value: new THREE.Vector3()},
       uLightColor: { value: new THREE.Vector3(1, 1, 1) }, uAmbient: { value: new THREE.Vector3(1, 1, 1) },
       uPLP: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uPLC: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uPLF: { value: [0, 0] }, uPLR: { value: [1, 1] },
       uGrA: { value: new THREE.Vector4() }, uGrB: { value: new THREE.Vector4() }, uGrDir: { value: new THREE.Vector3(0, -1, 0) }, uGrC: { value: new THREE.Vector3() }, uSpotP: { value: new THREE.Vector3() }, uSpotC: { value: new THREE.Vector3() }, uSpotF: { value: 0 }, uSpotR: { value: 1 }, uLinearOutput: { value: 0 },
@@ -112,36 +135,69 @@ const canvasTex = (c: HTMLCanvasElement, srgb = false): THREE.Texture => {
   return t;
 };
 
-/** Subtle combed matte hair-strand texture (Upgrade 2: eliminates flat plastic blob hair, Node-safe!). */
-const hairTexCache = new Map<string, THREE.Texture>();
-export function hairStrandTex(baseColor: string): THREE.Texture | null {
-  if (typeof document === "undefined") return null;
-  const cached = hairTexCache.get(baseColor);
-  if (cached) return cached;
-  const W = 256, H = 256, c = canvas2d(W, H), x = c.getContext("2d")!;
-  x.fillStyle = baseColor;
-  x.fillRect(0, 0, W, H);
-  // Subtle darker root & gentle crown tonal lift
-  const grad = x.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0.0, "rgba(255,235,215,0.08)");
-  grad.addColorStop(0.55, "rgba(0,0,0,0)");
-  grad.addColorStop(1.0, "rgba(18,10,6,0.18)");
-  x.fillStyle = grad;
-  x.fillRect(0, 0, W, H);
-  // Fine organic combed hair strands (matte, subtle — never glossy!)
-  for (let i = 0; i < 84; i++) {
-    const sx = (i / 84) * W + ((i * 19) % 7) - 3;
-    x.strokeStyle = i % 3 === 0 ? "rgba(255,232,205,0.07)" : "rgba(20,10,6,0.14)";
-    x.lineWidth = 1.4 + (i % 3) * 0.7;
-    x.beginPath();
-    x.moveTo(sx, 0);
-    x.bezierCurveTo(sx + Math.sin(i * 1.7) * 5, H * 0.35, sx - Math.cos(i * 1.3) * 5, H * 0.7, sx, H);
-    x.stroke();
+// Neutral, mipmapped comb marks. The map only modulates albedo, including on
+// dark cuts where a fixed white or amber addition would wash out the colour.
+let strandMap: THREE.DataTexture;
+function strandTexture(){
+  if(strandMap)return strandMap;
+  const w=256,h=128,data=new Uint8Array(w*h*4);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const t=j/h,u=i/w,phase=2*Math.PI*u;
+    const flow=u+.016*Math.sin(t*4+Math.sin(phase))+.008*Math.cos(phase*3-t*2);
+    const groove=(n:number,sharp:number)=>Math.pow(.5+.5*Math.cos(2*Math.PI*n*flow),sharp);
+    const v=Math.round(253-52*groove(4,4)-51*groove(16,6)-21*groove(23,3));
+    data.set([v,v,v,255],4*(j*w+i));
   }
-  const t = canvasTex(c, false);
-  t.wrapT = THREE.ClampToEdgeWrapping;
-  hairTexCache.set(baseColor, t);
-  return t;
+  strandMap=new THREE.DataTexture(data,w,h);
+  strandMap.wrapS=THREE.RepeatWrapping;
+  strandMap.generateMipmaps=true;
+  strandMap.minFilter=THREE.LinearMipMapLinearFilter;
+  strandMap.magFilter=THREE.LinearFilter;
+  strandMap.needsUpdate=true;
+  return strandMap;
+}
+
+// Preserve the tinted map API for callers which supply their own paint material.
+const tintedCombs=new Map<string,THREE.DataTexture>();
+export function hairStrandTex(baseColor:string):THREE.Texture|null{
+  if(typeof document==="undefined")return null;
+  const cached=tintedCombs.get(baseColor);
+  if(cached)return cached;
+  const src=strandTexture().image,rgb=new THREE.Color(baseColor).convertLinearToSRGB().toArray();
+  const data=new Uint8Array(src.data);
+  for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++)
+    data[i+c]=Math.round(rgb[c]*255*Math.pow(data[i+c]/255,1/2.2));
+  const tex=new THREE.DataTexture(data,src.width,src.height);
+  tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=THREE.RepeatWrapping;
+  tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipMapLinearFilter;tex.magFilter=THREE.LinearFilter;
+  tex.needsUpdate=true;tintedCombs.set(baseColor,tex);
+  return tex;
+}
+
+export function matteHairMaterial(color:string){
+  const mat=new THREE.MeshStandardMaterial({color,map:strandTexture(),roughness:.92,
+    metalness:0,envMapIntensity:.2,side:THREE.DoubleSide});
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader="varying vec3 hairLocal;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>","#include <begin_vertex>\nhairLocal=position;");
+    shader.fragmentShader="varying vec3 hairLocal;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+      // Approximate the comb direction from the strand UVs. Keep the Kajiya-Kay
+      // response inside one crown band and cap the relative gain at 11%.
+      vec3 tangent = normalize(dFdx(vViewPosition)*dFdy(vMapUv.x)
+                             - dFdy(vViewPosition)*dFdx(vMapUv.x)+vec3(1e-7));
+      vec3 keyDir=mat3(viewMatrix)*normalize(vec3(-.65,.66,.38));
+      vec3 halfDir=normalize(normalize(vViewPosition)+keyDir);
+      float d=dot(tangent,halfDir);
+      float band=1.-smoothstep(.012,.065,abs(hairLocal.y-.377+.024*hairLocal.x));
+      float ring=band*pow(max(0.,1.-d*d),12.);
+      vec3 lit=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
+      vec3 matte=mix(diffuseColor.rgb,clamp(lit,diffuseColor.rgb*.38,diffuseColor.rgb*1.55),.62);
+      // Keep low-value strand detail readable under filmic tone mapping.
+      outgoingLight=matte*1.29*(1.+.11*ring);
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey=()=>"matte-combed-hair-v1";
+  return mat;
 }
 
 /** Matching 3D sleeve texture inheriting plaid, stripes, or solid shirt + optional cuff band (Upgrade 1, Node-safe!). */
@@ -177,9 +233,6 @@ export function sleeveTex(opts: {
   } else {
     x.fillStyle = opts.baseColor;
     x.fillRect(0, 0, W, H);
-    // Subtle woven cotton micro-grain so polo/tee sleeves read naturally
-    x.fillStyle = "rgba(35,22,14,0.04)";
-    for (let j = 0; j < H; j += 8) x.fillRect(0, j, W, 2);
   }
   // Crisp folded sleeve cuff band at bottom hem (v = 1 -> bottom of sleeve)
   if (opts.cuffColor) {
@@ -371,7 +424,7 @@ export function blobTex(): THREE.Texture {
 }
 
 /** Face mark: at most one per character (sheet §12). side: +1 = the character's left eye (right of the image). */
-export type Mark = { t: "scar" | "slash" | "patch" | "noEye" | "slashV"; side: 1 | -1 } | { t: "mustache" } | { t: "stitched" };   // slashV: vertical scar over the eye (opens with face.markEye); stitched: horizontal stitched scar under the eyes
+export type Mark = { t: "scar" | "slash" | "patch" | "noEye" | "slashV"; side: 1 | -1 } | { t: "stubble" } | { t: "mustache" } | { t: "stitched" };   // slashV: vertical scar over the eye (opens with face.markEye); stitched: horizontal stitched scar under the eyes
 type Ctx = CanvasRenderingContext2D;
 /** Brush stroke with pressure: thick in the middle and thin at the ends (sheet §3: only the face features taper). */
 function penStroke(x: Ctx, ax: number, ay: number, cx: number, cy: number, bx: number, by: number, w: number) {
@@ -411,7 +464,7 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
     const ex = dx + (mark.side * sep) / 2; x.lineWidth = 0.02; x.beginPath(); x.moveTo(ex - mark.side * 0.8, ey - 0.3); x.lineTo(ex + mark.side * 0.4, ey + 0.15); x.stroke();
   }
   for (const side of [-1, 1]) {
-    const ex = dx + (side * sep) / 2, m = mark && mark.t !== "mustache" && mark.t !== "stitched" && mark.side === side ? mark.t : null;
+    const ex = dx + (side * sep) / 2, m = mark && mark.t !== "stubble" && mark.t !== "mustache" && mark.t !== "stitched" && mark.side === side ? mark.t : null;
     if (m === "noEye") continue;
     x.save(); x.translate(ex, ey); x.scale(comp, 1);
     if (m === "patch") { x.beginPath(); x.ellipse(0, 0.005, 0.1, 0.09, 0, 0, Math.PI * 2); x.fill(); x.restore(); continue; }
@@ -495,6 +548,17 @@ export function drawFace(face: Face, dx: number, dy: number, comp: number, skin:
   const w0: Record<string, number> = { smirk: 0.07, line: 0.1, wavy: 0.2, teeth: 0.25, o: 0.07, laugh: 0.24, smile: 0.2, talk: 1 };
   const w = w0[face.mouth] * (face.mouthScale ?? 1), open = face.mouthOpen ?? 1;
   x.save(); x.translate(1.43 * dx + (face.mouthX ?? 0) * comp, 0.158 + dy * 1.1); x.rotate(face.mouthTilt ?? 0); x.scale(comp, 1);
+  if (mark?.t==="stubble") {
+    x.save(); x.fillStyle="#613521"; x.strokeStyle="#613521"; x.lineWidth=.008;
+    for (const side of [-1,1]){
+      penStroke(x,side*.148,-.035,side*.19,-.018,side*.193,.031,.009);
+      for(let i=0;i<22;i++){
+        const px=side*(.022+(i%8)*.035+.009*Math.sin(16*i)),py=.104+.033*Math.floor(i/8)-.67*px*px+.007*Math.cos(i*5);
+        x.beginPath();x.moveTo(px,py);x.lineTo(px+side*.009,py+.016);x.stroke();
+      }
+    }
+    x.restore();
+  }
   if (mark && mark.t === "mustache") for (const sg of [-1, 1]) { // handlebar mustache: works as the nose (sheet §6)
     x.beginPath(); x.moveTo(0, -0.08); x.bezierCurveTo(sg * 0.06, -0.105, sg * 0.15, -0.06, sg * 0.2, -0.112); x.bezierCurveTo(sg * 0.19, -0.03, sg * 0.08, -0.022, 0, -0.048); x.closePath(); x.fill();
   }
@@ -597,7 +661,12 @@ export interface Lamp { pos: [number, number, number]; color: string; strength: 
 export interface Grate { x0: number; x1: number; z: number; y: number; n: number; bar: number; slats?: boolean; dir: [number, number, number]; color: string; strength: number }
 /** point light in world METRES with a strong falloff 1/(1+(r/r0)²): match, candle */
 export interface Spot { pos: [number, number, number]; color: string; strength: number; r0: number }
-export interface SiteLight { color?: string; ambient?: string; lamps?: Lamp[]; grate?: Grate; spot?: Spot; /** Set true when rendering through EffectComposer + OutputPass so sRGB paint shaders decode to linear cleanly */ linearOutput?: boolean }
+export interface SiteLight {
+  rim?: {dir: [number,number,number]; color: string; strength: number};
+  color?: string; ambient?: string; lamps?: Lamp[]; grate?: Grate; spot?: Spot;
+  /** Decode sRGB paint into the linear composer input. */
+  linearOutput?: boolean;
+}
 const linear = (h: string) => rgb(h);
 /** Puts the site light on every painted material of an object (character, hat, props). Pure function of the value: call it every frame. */
 export function applySiteLight(obj: THREE.Object3D, l?: SiteLight) {
@@ -605,6 +674,10 @@ export function applySiteLight(obj: THREE.Object3D, l?: SiteLight) {
   obj.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined; const u = m?.uniforms; if (!u?.uLightColor) return;
     u.uLightColor.value.copy(col); u.uAmbient.value.copy(amb);
+    if (u.uEdgeColor) {
+      u.uEdgeDir.value.set(...(l?.rim?.dir ?? [0,0,0] as const)).normalize();
+      u.uEdgeColor.value.copy(rgb(l?.rim?.color ?? "#000000")).multiplyScalar(l?.rim?.strength ?? 0);
+    }
     if (u.uLinearOutput) u.uLinearOutput.value = l?.linearOutput ? 1 : 0;
     for (let i = 0; i < 2; i++) { const p = pl[i]; u.uPLF.value[i] = p ? p.strength : 0; if (p) { u.uPLP.value[i].set(...p.pos); u.uPLC.value[i].copy(linear(p.color)); u.uPLR.value[i] = p.reach; } }
     if (!u.uGrB) return; const rj = l?.grate, fo = l?.spot;

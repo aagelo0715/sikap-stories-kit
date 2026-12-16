@@ -2,6 +2,10 @@
 
 Purpose: the ONLY planning document of a video, one row per script sentence; it comes after the voice and before any code, and every beat, shot, cast position, camera move and sound cue comes from it.
 
+## Current checkpoint
+
+Keep a short summary above the rows in the episode sheet. Record the approved voice and language, frame rate, visual references, reviewed version and date, open shot IDs with inclusive ranges, protected clips, outstanding QA and next authorized step. Link the exact approved evidence. Track character, set, motion and delivery decisions separately. See the [production workflow](production_workflow.md).
+
 ## 1. Columns (one row per sentence of the script)
 | Column | Rule |
 |---|---|
@@ -30,7 +34,7 @@ Purpose: the ONLY planning document of a video, one row per script sentence; it 
 
 ## 3. Lists that fall out of the sheet (no new thinking)
 - **Places:** name, light type, hero object, signs, living things. One set module per place.
-- **Cast:** role, look, position per shot.
+- **Cast** records role, position per shot, hair preset, wardrobe and prop IDs, approved reference and any deliberate changes.
 - **Beats:** anchor word → beat; type and amplitude → hits; bursts.
 - **Effects:** each one with its word and its frame → `cues.json` for `audio/sound.py`.
 - **New:** at most 1-2 things per video besides the places, each with its estimated cost.
@@ -43,5 +47,5 @@ Purpose: the ONLY planning document of a video, one row per script sentence; it 
 - [ ] 1 top-down or cross-section on the mechanism; ≥ 2 object macros; 1 shot through something.
 - [ ] 4-7 emotion hits with a chain reaction; 9 or more emotion changes with something in the world.
 - [ ] One big exaggeration, with the ground and the sky reacting.
-- [ ] 4-8 signs in the world, in English.
+- [ ] Diegetic signs fit the setting and approved language.
 - [ ] The last row joins f0.

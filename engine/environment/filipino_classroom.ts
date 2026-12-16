@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { Builder } from "../../kit/builder";
 import { inkOutline } from "../../kit/ink";
-import { contactShadow } from "../../kit/light";
+import { contactShadow, addFurnitureLegShadows } from "../../kit/light";
 import { getProceduralPbrMaterial, buildInstancedCopies } from "./pbr_cache";
 import { InteractionAnchorRegistry } from "../interaction/anchors";
 import type { V3 } from "../../kit/character/skeleton";
@@ -282,6 +282,7 @@ export function buildFilipinoClassroom(opts: { textureSize?: number; ink?: boole
     grp.position.set(...pos);
     // Contact shadow + lightweight corner AO under desk
     contactShadow(grp, 0, 0, 0, 0.62, 0.36, 0.38);
+    addFurnitureLegShadows(grp,.49,.22);
     return grp;
   };
 
@@ -301,6 +302,7 @@ export function buildFilipinoClassroom(opts: { textureSize?: number; ink?: boole
     const grp = b.done(true);
     grp.position.set(...pos);
     contactShadow(grp, 0, 0, 0, 0.28, 0.28, 0.34);
+    addFurnitureLegShadows(grp,.18,.18);
     return grp;
   };
 
@@ -318,6 +320,7 @@ export function buildFilipinoClassroom(opts: { textureSize?: number; ink?: boole
   const teacherDesk = td.done(true);
   teacherDesk.position.set(...CLASSROOM_DIM.teacherDeskPos);
   contactShadow(teacherDesk, 0, 0, 0, 0.76, 0.42, 0.40);
+  addFurnitureLegShadows(teacherDesk,.60,.28);
   root.add(teacherDesk);
 
   // Neighbour student desks (side rows)
