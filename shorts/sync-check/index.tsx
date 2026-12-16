@@ -4,7 +4,7 @@ import * as T from "three";
 import {createTelltaleLook,graphicMaterial,inkGraphicObject} from "../../kit/telltale_look";
 import {setSky,createFloatingDustMotes,addRoomCornerAO,createVolumetricSunbeams,contactShadow} from "../../kit/light";
 import {beveledBox,texBase,texturesReady} from "../../kit/materials";
-import {buildCharacter,disposeCharacter} from "../../kit/character/build";
+import {buildCharacter,disposeCharacter} from "../../kit/cinema/build";
 import {buildSealedWindowUnit} from "../../kit/builder";
 import {runRealismGate} from "../../checkers/realism_gate";
 import {checkGraphicMaps} from "../../checkers/action_gate";

@@ -1,5 +1,5 @@
-import {savePhysicsBake,type BakeSpec} from "../../kit/physics_bake";
-import {physicsShotKey} from "../../kit/physics_playback";
+import {savePhysicsBake,type BakeSpec} from "../../kit/cinema/physics_bake";
+import {physicsShotKey} from "../../kit/cinema/physics_playback";
 import {hero} from "./acting";
 import {writeFileSync} from "node:fs";
 import {createRng} from "../../engine/version";

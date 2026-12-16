@@ -15,7 +15,7 @@
 //  · PACE      : median on-screen motion per shot (between cuts), in px/f, to compare shots with each other.
 
 export type V3 = [number, number, number];
-export type CamFrame = { pos: V3; target: V3; fov: number; roll?: number };
+export type CamFrame = { pos: V3; target: V3; fov: number; roll?: number; whipBlurVec?: [number,number]; whipBlurStrength?: number };
 export type CameraLimits = { maxCuts: number; jumpMetres: number; jumpDegrees: number; stillPx: number; maxStillPct: number; maxRoll: number; maxRollStep: number; maxFov: number;
   wideFov?: [number, number]; minWidePct?: number; loop?: boolean; maxTurnDeg?: number };
 export type CameraSpec = {

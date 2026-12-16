@@ -10,7 +10,7 @@ import { evaluateFilmFrame, type EvaluatedFilmFrame } from "../engine/film_engin
 import { LIGHTING_PRESETS } from "../engine/lighting/presets";
 import { defaultAssetRegistry } from "../engine/assets/registry";
 import { defaultCharacterRegistry } from "../engine/characters/registry";
-import { checkScreenDirectionContinuity } from "../engine/camera/director";
+import { beatWindow, checkScreenDirectionContinuity } from "../engine/camera/director";
 import { verifyShotCacheIntegrity } from "../engine/pipeline/frame_cache";
 import { computeShotHashes } from "../engine/pipeline/lock_manifest";
 import { extractProductionSoundCues } from "../engine/audio/sound_intelligence";
@@ -327,7 +327,9 @@ export function runFilmQa(film: FilmSpec, opts: RunFilmQaOptions = {}): FilmQaRe
         return { pos: c.pos, target: c.target, fov: c.fov, roll: c.roll };
       },
       cuts: [],
-      sweeps: shot.camera.sweeps ?? [],
+      sweeps: shot.camera.preset === "whip_pan"
+        ? [...(shot.camera.sweeps ?? []), beatWindow(shot.camera, shot.durationFrames)]
+        : shot.camera.sweeps ?? [],
       limits: { maxCuts: 0, maxTurnDeg: 2.0, maxStillPct: 12 },
     });
     if (!camCheck.pass) {

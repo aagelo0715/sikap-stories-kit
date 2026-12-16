@@ -1,13 +1,11 @@
 {
-  "name": "rick-style-short",
-  "version": "4.0.0",
+  "name": "sikap-storiesv2",
+  "version": "4.1.0",
   "private": true,
-  "description": "Unified Real-Time Film Engine for vertical cartoon shorts (1080x1920, 30 fps): Three.js + Remotion film engine, realistic Filipino environments, semantic motion library, 7-stage physical interactions, shot locking, selective rerendering, and 21-point automated QA.",
+  "description": "Sikap Stories v2 (v4.1.0 — Unified Real-Time Film Engine + Volumetric Sunlight & Atmospheric Scattering V1.0): Three.js + Remotion film engine, realistic Filipino environments, shadow-aware volumetric sunlight, atmospheric dust, shaded clouds, semantic motion library, 7-stage physical interactions, shot locking, selective rerendering, and 21-point + volumetric automated QA.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "bake:sync": "esbuild shorts/sync-check/save.ts --bundle --platform=node --outfile=out/sync/bake.cjs --log-level=error && node out/sync/bake.cjs",
-    "render:sync": "remotion render shorts/sync-check/index.tsx SyncCheck out/sync/frames --sequence --image-format=png --scale=0.5 --gl=angle --concurrency=1 --timeout=120000 --overwrite",
     "fetch-assets": "node scripts/fetch_assets.mjs",
     "studio": "remotion studio examples/pirate_ship/index.ts",
     "studio:demo": "remotion studio examples/demo_classroom_10s/index.ts",
@@ -21,15 +19,22 @@
     "render:demo": "node scripts/render_film.mjs --entry examples/demo_classroom_10s/index.ts --composition DemoClassroom10s --film examples/demo_classroom_10s/film.ts --export DEMO_CLASSROOM_10S --out out/demo_classroom_10s.mp4 --cache out/cache/demo_classroom_10s --scale 1.0 --gl angle --concurrency 1",
     "render:demo:540p": "node scripts/render_film.mjs --entry examples/demo_classroom_10s/index.ts --composition DemoClassroom10s --film examples/demo_classroom_10s/film.ts --export DEMO_CLASSROOM_10S --out out/demo_classroom_10s_540p.mp4 --cache out/cache/demo_classroom_10s_540p --scale 0.5 --gl angle --concurrency 1",
     "check": "esbuild examples/pirate_ship/checks.ts --bundle --platform=node --outfile=out/checks.cjs --log-level=error && node out/checks.cjs",
+    "check:env": "esbuild checkers/env_regression.ts --bundle --platform=node --format=cjs --outfile=out/env_regression.cjs --log-level=error && node out/env_regression.cjs",
+    "check:volumetric": "esbuild checkers/volumetric_qa.ts --bundle --platform=node --format=cjs --outfile=out/volumetric_qa.cjs --log-level=error && node out/volumetric_qa.cjs",
     "check:showcase": "esbuild shorts/sikap-v2-showcase/checks.ts --bundle --platform=node --outfile=out/checks_showcase.cjs --log-level=error && node out/checks_showcase.cjs",
     "check:demo": "esbuild examples/demo_classroom_10s/checks.ts --bundle --platform=node --outfile=out/checks_demo.cjs --log-level=error && node out/checks_demo.cjs",
     "check:benchmarks": "esbuild benchmarks/run_benchmarks.ts --bundle --platform=node --outfile=out/run_benchmarks.cjs --log-level=error && node out/run_benchmarks.cjs",
     "test:qa-negative": "esbuild tests/qa_negative.test.ts --bundle --platform=node --outfile=out/qa_negative.cjs --log-level=error && node out/qa_negative.cjs",
-    "test:upgrades": "esbuild tests/sikap_v2_upgrades.test.ts --bundle --platform=node --outfile=out/sikap_v2_upgrades.cjs --log-level=error && node out/sikap_v2_upgrades.cjs",
+    "test:upgrades": "npm run test:local && npm run test:cinema",
     "shot-lock": "node tools/shot_lock_render.mjs",
+    "bench:gpu": "node tools/bench_gpu.mjs",
     "benchmark:gpu": "node scripts/benchmark_gpu.mjs",
     "package:release": "node scripts/package_release.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "bake:sync": "esbuild shorts/sync-check/save.ts --bundle --platform=node --outfile=out/sync/bake.cjs --log-level=error && node out/sync/bake.cjs",
+    "render:sync": "remotion render shorts/sync-check/index.tsx SyncCheck out/sync/frames --sequence --image-format=png --scale=0.5 --gl=angle --concurrency=1 --timeout=120000 --overwrite",
+    "test:cinema": "esbuild tests/cinema_upgrades.test.ts --bundle --platform=node --outfile=out/cinema_upgrades.cjs --log-level=error && node out/cinema_upgrades.cjs",
+    "test:local": "esbuild tests/sikap_v2_upgrades.test.ts --external:@napi-rs/canvas --bundle --platform=node --outfile=out/sikap_v2_upgrades.cjs --log-level=error && node out/sikap_v2_upgrades.cjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -44,6 +49,7 @@
     "three": "0.169.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/three": "0.169.0",

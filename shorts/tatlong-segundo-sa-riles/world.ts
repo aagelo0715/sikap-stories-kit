@@ -15,10 +15,10 @@ import {ramp} from "../../kit/character/motion";
 import {createActionFx} from "../../kit/action_fx";
 import {applyAnimeRimShift,evaluateAnimeMode} from "../../kit/anime_mode";
 import {cast} from "./cast";
-import {disposeCharacter} from "../../kit/character/build";
+import {disposeCharacter} from "../../kit/cinema/build";
 import {reflectStreet} from "./reflections";
 import {street} from "./kanto";
-import {getBakedPose,type PhysicsBake} from "../../kit/physics_playback";
+import {getBakedPose,type PhysicsBake} from "../../kit/cinema/physics_playback";
 import rawBake from "./physics_bake.json";
 if(rawBake.fps!==30||rawBake.frames!==40||Object.values(rawBake.tracks).some(
   track=>track.length!==40||track.some(p=>p.length!==7||!p.every(Number.isFinite))))throw Error("Invalid vault bake");

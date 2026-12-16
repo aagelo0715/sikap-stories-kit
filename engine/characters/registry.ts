@@ -2,27 +2,29 @@
 // Preserves the exact Rick-style 2D-card/3D-skeleton visual identity (Style3 + Face + plain-ball hands),
 // while introducing persistent character identities, reusable wardrobes, voice assignments, and expression presets.
 import type { Style3 } from "../../kit/character/build";
+import type { Style3 as CinemaStyle } from "../../kit/cinema/build";
 import type { Face } from "../../kit/character/skeleton";
 import type { ExpressionPresetId } from "../schema";
 
-export interface WardrobePreset {
+export interface WardrobePreset<S = Style3> {
   id: string;
   label: string;
-  styleOverrides: Partial<Style3>;
+  styleOverrides: Partial<S>;
 }
 
-export interface CharacterIdentity {
+// Keep each wardrobe in the same renderer as its base style.
+export type CharacterIdentity = CharacterInfo & (
+  | { renderer?: "classic"; baseStyle: Style3; wardrobes: Record<string, WardrobePreset> }
+  | { renderer: "cinema"; baseStyle: CinemaStyle; wardrobes: Record<string, WardrobePreset<CinemaStyle>> }
+);
+interface CharacterInfo {
   id: string;
   displayName: string;
   role: string;
-  /** Persistent proportions and base visual identity */
-  baseStyle: Style3;
   /** Default calm resting face */
   restingFace: Face;
   /** Default wardrobe ID */
   defaultWardrobeId: string;
-  /** Named reusable wardrobes for continuity across episodes */
-  wardrobes: Record<string, WardrobePreset>;
   /** Assigned local/recorded voice profile identifier */
   voiceAssignment: {
     voiceId: string;
@@ -344,14 +346,17 @@ export class CharacterRegistry {
     return c;
   }
 
-  resolveStyle(characterId: string, wardrobeId?: string): Style3 {
+  resolveStyle(characterId: string, wardrobeId?: string) {
     const c = this.require(characterId);
     const wid = wardrobeId ?? c.defaultWardrobeId;
     const w = c.wardrobes[wid];
     if (!w) {
       throw new Error(`CharacterRegistry: unknown wardrobe '${wid}' for character '${characterId}'`);
     }
-    return { ...c.baseStyle, ...w.styleOverrides };
+    if (c.renderer === "cinema") {
+      return { ...c.baseStyle, ...c.wardrobes[wid].styleOverrides, renderer: "cinema" as const };
+    }
+    return { ...c.baseStyle, ...c.wardrobes[wid].styleOverrides, renderer: "classic" as const };
   }
 
   resolveFace(characterId: string, preset?: ExpressionPresetId, override?: Partial<Face>): Face {

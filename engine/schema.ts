@@ -29,6 +29,8 @@ export type CameraPresetId =
   | "reveal_pan"
   | "object_insert"
   | "reaction"
+  | "whip_pan"
+  | "punch_in"
   | "snap_zoom"
   | "low_angle"
   | "rack_focus";
@@ -68,7 +70,9 @@ export type ExpressionPresetId =
   | "amused"
   | "tired";
 
+export type EmotionFx = "sweat_drop" | "anger_vein" | "shock_spikes" | "gloom_lines" | "sparkle_pop";
 export type VfxTypeId =
+  | EmotionFx
   | "anime_power_up"
   | "speed_lines"
   | "impact_burst"
@@ -175,6 +179,9 @@ export interface CameraDirectionSpec {
   avoidCollisions?: boolean;
   /** Keep subject face/eyes clear of the 67-75% vertical caption band */
   captionSafe?: boolean;
+  /** Local onset and duration of a whip (6–9 frames) or punch (3–5 frames). */
+  moveStart?: number;
+  moveFrames?: number;
   /** Declared fast sweep (whip pan) frame spans for Rule 13 */
   sweeps?: { f0: number; f1: number }[];
   /** Optional rack focus distance animation [nearM, farM] */
@@ -182,6 +189,8 @@ export interface CameraDirectionSpec {
 }
 
 export interface VfxCueSpec {
+  /** Normalized top-left screen coordinates. Scale is relative to the shorter screen edge. */
+  anchor?: { x?: number; y?: number; scale?: number };
   id: string;
   type: VfxTypeId;
   enabled: boolean;
@@ -294,7 +303,7 @@ const VALID_LIGHTS = new Set<LightingPresetId>([
 ]);
 const VALID_CAMERAS = new Set<CameraPresetId>([
   "establishing", "medium", "closeup", "extreme_closeup", "ots", "tracking", "dolly",
-  "reveal_pan", "object_insert", "reaction", "snap_zoom", "low_angle", "rack_focus",
+  "reveal_pan", "object_insert", "reaction", "snap_zoom", "whip_pan", "punch_in", "low_angle", "rack_focus",
 ]);
 const VALID_PROFILES = new Set<QualityProfileId>(["preview_540p", "rtx2050_4gb", "master_1080p"]);
 

@@ -1,5 +1,5 @@
 // PHASE 14 · CLEAN VERSIONED RELEASE ZIP PACKAGER
-// Packages rick-style-short v4.0.0 into a clean release archive excluding node_modules, out, .git, and downloaded binaries.
+// Packages sikap-storiesv2 v4.0.0 into a clean release archive excluding node_modules, out, .git, and downloaded binaries.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,10 +11,10 @@ const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf-8"));
 const version = pkg.version || "4.0.0";
 const releaseDir = join(ROOT, "out", "release");
 const stagingParent = join(tmpdir(), `rick_style_short_pkg_${Date.now()}`);
-const staging = join(stagingParent, "rick-style-short");
-const zipPath = join(releaseDir, `rick-style-short-v${version}.zip`);
+const staging = join(stagingParent, "sikap-storiesv2");
+const zipPath = join(releaseDir, `sikap-storiesv2-v${version}.zip`);
 
-const EXCLUDE_TOP = new Set(["node_modules", "out", ".git", "public", ".cache", ".venv", ".codex", ".agents"]);
+const EXCLUDE_TOP = new Set(["node_modules", "build", "out", ".git", "public", ".cache", ".venv", ".codex", ".agents"]);
 
 rmSync(stagingParent, { recursive: true, force: true });
 mkdirSync(releaseDir, { recursive: true });
@@ -42,7 +42,7 @@ if (process.platform === "win32") {
   ], { stdio: "inherit" });
   if (r.status !== 0) throw new Error("Compress-Archive failed");
 } else {
-  const r = spawnSync("zip", ["-r", zipPath, "rick-style-short"], { cwd: releaseDir, stdio: "inherit" });
+  const r = spawnSync("zip", ["-r", zipPath, "sikap-storiesv2"], { cwd: releaseDir, stdio: "inherit" });
   if (r.status !== 0) throw new Error("zip failed");
 }
 

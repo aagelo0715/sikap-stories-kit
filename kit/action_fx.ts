@@ -46,14 +46,21 @@ export function createActionFx(cue: Burst) {
   const dust = kind==="dust", spark = kind==="sparks", wind = kind==="wind";
   const liquid = kind==="taho" || kind==="arnibal";
   const glow = spark || wind;
-  const geo = dust ? new THREE.PlaneGeometry() : kind==="gravel" ?
+  // Revolve around Y, then align the rounded nose to local +X (the flight axis).
+  const drop = () => new THREE.LatheGeometry(
+    [[0,-1],[.17,-.63],[.52,-.14],[.90,.24],[1,.48],[.86,.74],[.49,.93],[0,1]]
+      .map(([r,y]) => new THREE.Vector2(r,y)), 10
+  ).rotateZ(-Math.PI / 2);
+  const geo = liquid ? drop() : dust ? new THREE.PlaneGeometry() : kind==="gravel" ?
     new THREE.DodecahedronGeometry(1) : new THREE.SphereGeometry(1,10,7);
   const cloud = dust ? softCloud() : null;
   const material = glow || dust ? new THREE.MeshBasicMaterial({
     color:palette[kind], transparent:true, opacity:dust ? .27 : wind ? .36 : 1,
     depthWrite:false, blending:dust ? THREE.NormalBlending : THREE.AdditiveBlending,
     map:cloud, side:THREE.DoubleSide,
-  }) : new THREE.MeshStandardMaterial({color:palette[kind], roughness:liquid ? .21 : .94});
+  }) : liquid ? new THREE.MeshPhysicalMaterial({
+    color: palette[kind], roughness: .08, clearcoat: .85, clearcoatRoughness: .12,
+  }) : new THREE.MeshStandardMaterial({color:palette[kind], roughness:.94});
   const mesh = new THREE.InstancedMesh(geo, material, count);
   mesh.name = kind;
   mesh.frustumCulled = false;
@@ -74,10 +81,12 @@ export function createActionFx(cue: Burst) {
     const vy = wind ? 0 : dust ? .35+rand(4)*.55 : (liquid ? 2 : .7)+rand(4)*2.4;
     const vz = Math.sin(angle)*radial*(glow ? .15 : 1);
     const offset = wind ? new THREE.Vector3(-direction*rand(5)*4,rand(6)*2.4,rand(7)-.5) : new THREE.Vector3();
-    const life = (wind ? .35 : spark ? .4 : dust ? 1.3 : 1.1)*(.72+.28*rand(8));
-    const radius = (.5+rand(9))*(dust ? .52 : glow ? .007 : .025);
+    // Stratify the launch order so even small bursts have a few thick strands.
+    const core = liquid && (i * 7) % 10 < 3;
+    const life = liquid ? (core ? .78 : .26) + .36 * rand(8) : (wind ? .35 : spark ? .4 : dust ? 1.3 : 1.1)*(.72+.28*rand(8));
+    const radius = liquid ? (core ? .019 + .018*rand(9) : .003 + .009*rand(9)) : (.5+rand(9))*(dust ? .52 : glow ? .007 : .025);
     if (spark) mesh.setColorAt(i, i%3 ? new THREE.Color(5,2,1) : new THREE.Color(6,14,90));
-    return {vx,vy,vz,offset,life,radius,tint:spark&&cue.soften?(i%3?new THREE.Color(3.5,1.65,.85):new THREE.Color(4.5,9,63)):null,lag:rand(10)*(glow ? .24 : .06)};
+    return {vx,vy,vz,offset,life,radius,core,tint:spark&&cue.soften?(i%3?new THREE.Color(3.5,1.65,.85):new THREE.Color(4.5,9,63)):null,lag:rand(10)*(glow ? .24 : .06)};
   });
 
   function update(frame:number, camera?:THREE.Camera, fps=30) {
@@ -105,8 +114,8 @@ export function createActionFx(cue: Burst) {
       if(spark&&cue.soften)mesh.setColorAt(live,p.tint!);
       if (dust) temp.scale.setScalar(r*(.4+2*t));
       else {
-        const stretch = wind ? 115 : spark ? 13 : liquid ? 1+velocity.length()*.35 : 1.35;
-        temp.scale.set(r*stretch,r,r);
+        const stretch = wind ? 115 : spark ? 13 : liquid ? 1.6 + velocity.length() * .72 : 1.35;
+        temp.scale.set(r*stretch, p.core ? .58*r : r, r);
         if (liquid || glow) temp.quaternion.setFromUnitVectors(axis,velocity.normalize());
         else temp.rotation.set(t*13,p.vy,t*9);
       }

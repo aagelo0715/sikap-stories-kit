@@ -4,7 +4,7 @@
 // shelves with books/jars/tools, framed wall art, hanging bags, workbenches, and hinged 3D chests.
 import * as THREE from "three";
 import { Builder } from "./builder";
-import { pbrSet } from "./materials";
+import { beveledBox, pbrSet } from "./materials";
 import { paintedWood } from "./painted_wood";
 import { addPropInkOutline } from "./prop_ink";
 
@@ -256,4 +256,91 @@ export function buildHingedChest(mats: RoomMaterialPack, opts: { width?: number;
       lidPivot.rotation.x = -q * (Math.PI * 0.58);
     },
   };
+}
+
+/** A metre-scale foreground strip. Each loose item is grounded after rotation and deformation. */
+export function buildForegroundClutter(mats: RoomMaterialPack,
+  opts: {theme?: "classroom" | "street"; seed?: number} = {}): THREE.Group {
+  const root = new THREE.Group();
+  const street = opts.theme === "street";
+  root.name = street ? "street_foreground" : "classroom_foreground";
+  let seed = opts.seed ?? 87;
+  const rnd = () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296);
+  const paper = new THREE.MeshStandardMaterial({color:"#fff0c8",roughness:.94,side:THREE.DoubleSide});
+  const yellow = new THREE.MeshStandardMaterial({color:"#f5ad27",roughness:.7});
+  const blue = new THREE.MeshStandardMaterial({color:"#216e86",roughness:.66});
+  const stone = new THREE.MeshStandardMaterial({color:"#807168",roughness:.93});
+  function mesh(parent:THREE.Group,geo:THREE.BufferGeometry,mat:THREE.Material,x=0,y=0,z=0) {
+    const item = new THREE.Mesh(geo,mat);
+    item.position.set(x,y,z);
+    item.receiveShadow = item.castShadow = true;
+    parent.add(item);
+    return item;
+  }
+  function place(g:THREE.Group,name:string,x:number,z:number,yaw:number) {
+    g.name = name;
+    g.rotation.y = yaw;
+    g.position.set(x,0,z);
+    g.position.y -= new THREE.Box3().setFromObject(g,true).min.y;
+    root.add(g);
+  }
+  for (let i=0; i<(street ? 15 : 3); i++) {
+    const g = new THREE.Group(), r = .019 + .023*rnd();
+    const geo = new THREE.IcosahedronGeometry(r,street ? 0 : 1);
+    const p = geo.attributes.position;
+    for (let k=0;k<p.count;k++) {
+      // Shared vertices get the same displacement, so the paper has folds without cracks.
+      const x=p.getX(k), y=p.getY(k), z=p.getZ(k);
+      const s=1+.25*Math.sin(213*x+137*y-121*z+i);
+      p.setXYZ(k,x*s,y*s*(street ? .46 : .84),z*s);
+    }
+    geo.computeVertexNormals();
+    mesh(g,geo,street ? stone : paper);
+    place(g,street?"pebble":"crumpled_paper",street ? rnd()*1.8-.9 : [-.34,.36,.55][i],rnd()*.23-.09,rnd()*6);
+  }
+  if (street) {
+    const rail=new THREE.Group();
+    for (const x of [-.82,.82]) mesh(rail,new THREE.CylinderGeometry(.042,.055,1.36,12),mats.metal,x,.68);
+    mesh(rail,new THREE.CylinderGeometry(.034,.034,1.64,12),mats.metal,0,.38).rotation.z=Math.PI/2;
+    place(rail,"near_railing",0,.31,0);
+    for(let i=0;i<6;i++){
+      const g=new THREE.Group();
+      mesh(g,beveledBox(.26+rnd()*.025,.095,.15),i%3 ? stone : mats.wallPlaster);
+      for(let k=0;k<4;k++) mesh(g,new THREE.DodecahedronGeometry(.009+rnd()*.01),mats.wallPlaster,
+        rnd()*.23-.115,.046,.061).scale.y=.43;
+      place(g,"curb_chip",-.75+i*.30,-.26,rnd()*.05);
+    }
+    const wrapper=new THREE.Group(), sheet=new THREE.PlaneGeometry(.17,.095,12,5);
+    const p=sheet.attributes.position;
+    for(let i=0;i<p.count;i++)p.setZ(i,.008*Math.cos(p.getX(i)*164)+.016*rnd());
+    sheet.computeVertexNormals();
+    mesh(wrapper,sheet,paper).rotation.x=-Math.PI/2;
+    mesh(wrapper,beveledBox(.06,.004,.079),mats.fabric,0,.024);
+    place(wrapper,"creased_wrapper",.12,.07,-.34);
+  } else {
+    for(let i=0;i<2;i++){
+      const g=new THREE.Group();
+      mesh(g,beveledBox(.243,.024,.173),i ? blue : mats.fabric);
+      mesh(g,beveledBox(.233,.015,.174),paper,.006);
+      mesh(g,beveledBox(.099,.002,.056),paper,.03,.012);
+      mesh(g,beveledBox(.011,.002,.167),yellow,-.083,.012);
+      g.rotation.z=(i ? -.025 : .035);
+      place(g,"notebook",i ? -.53 : .21,-.092,i ? .24 : -.36);
+    }
+    for(let i=0;i<5;i++){
+      const g=new THREE.Group(), chalk=i>=3, r=chalk ? .009 : .006, len=chalk ? .048 : .174;
+      mesh(g,new THREE.CylinderGeometry(r,r,len,8),chalk ? paper : i===1 ? blue : yellow).rotation.z=Math.PI/2;
+      if(!chalk){
+        mesh(g,new THREE.CylinderGeometry(.001,r,.024,8),mats.accentWood,len/2+.012).rotation.z=-Math.PI/2;
+        mesh(g,new THREE.CylinderGeometry(.0065,.0065,.014,8),mats.metal,-len/2+.008).rotation.z=Math.PI/2;
+      }
+      place(g,chalk ? "chalk" : "pencil",[-.17,.06,.22,-.26,-.29][i],[.084,.114,.166,-.03,-.075][i],rnd()*1.16-.52);
+    }
+    const trim=new THREE.Group();
+    mesh(trim,beveledBox(1.6,.047,.038),mats.beamWood);
+    for(let i=0;i<17;i++) mesh(trim,beveledBox(.012+.055*rnd(),.002,.003),mats.accentWood,
+      rnd()*1.5-.75,.024,.012).rotation.y=rnd()*.22;
+    place(trim,"scuffed_trim",0,.262,0);
+  }
+  return root;
 }

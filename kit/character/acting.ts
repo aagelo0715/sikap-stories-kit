@@ -139,3 +139,89 @@ export function diveCatchRoll(origin:V3,turn:number,progress:number, distance=6.
   return {pose, caught:t>=.32, socketD:solved.handL.clone().lerp(solved.handR,.5),
     rollRad:pitch, dustFrameFraction:.52};
 }
+
+type HandSide = "R" | "L";
+type Gesture = "gasp" | "palm" | "chin" | "shock" | "point";
+
+/** Clamp to the reachable arm sphere, then keep the solved ball outside the skull.
+ * If both spheres bind, rotate the reach vector around the shoulder, preserving length. */
+function clearHand(desired: THREE.Vector3, shoulder: THREE.Vector3, head: THREE.Vector3, outward: THREE.Vector3) {
+  const arm = desired.clone().sub(shoulder);
+  const reach = clamp(arm.length(), Math.abs(DIM.upperArm-DIM.forearm)+.021,
+    (DIM.upperArm+DIM.forearm)*.984);
+  const axis = head.clone().sub(shoulder);
+  const d = axis.length();
+  axis.normalize();
+  const safe = DIM.headR + DIM.hand + .055;
+  if (arm.lengthSq() < 1e-10) arm.copy(outward);
+  arm.normalize();
+  const limit = (d*d + reach*reach - safe*safe)/(2*d*reach);
+  const cosine = arm.dot(axis);
+  if (cosine > limit) {
+    arm.addScaledVector(axis,-cosine);
+    if (arm.lengthSq() < 1e-10) arm.copy(outward).addScaledVector(axis,-outward.dot(axis));
+    arm.normalize().multiplyScalar(Math.sqrt(Math.max(0,1-limit*limit))).addScaledVector(axis,limit);
+  }
+  return shoulder.clone().addScaledVector(arm,reach).toArray();
+}
+
+/** Amount runs from the source pose (0) to the held expression (1). Feet remain authored. */
+function gesture(base: Pose3, kind: Gesture, amount: number, side: HandSide | "both", target?: V3): Pose3 {
+  const t = clamp(amount);
+  if (!t) return base;
+  const w = t*t*(3-2*t), shock = kind === "shock", point = kind === "point";
+  const bounce = shock ? Math.sin(2*Math.PI*t) * Math.sin(Math.PI*t) : 0;
+  const sign = side === "L" ? -1 : 1;
+  const pitch = point ? .18 : kind === "palm" ? .14 : kind === "chin" ? .035 : -.10;
+  const [ax,az] = lean(base.turn,pitch);
+  const tilt = kind === "chin" ? -.14*sign : kind === "palm" ? .085*sign : shock ? .04*bounce : 0;
+  const pose: Pose3 = {
+    ...base,
+    faceContact: point || shock ? base.faceContact : Math.min(1,w*2),
+    hips: local(base.hips,base.turn,kind === "chin" ? .064*sign*w : 0, -.052*bounce,0),
+    lean: [mix(base.lean?.[0] ?? 0,ax,w),mix(base.lean?.[1] ?? 0,az,w)],
+    head: {...base.head,tilt:mix(base.head?.tilt ?? 0,tilt,w)},
+    face: {...base.face},
+  };
+  if (kind==="palm") {
+    pose.hips[1] -= .054*w;
+    pose.head!.dy = (base.head?.dy ?? 0) - .045*w;
+  }
+  if (w > .4) {
+    if (shock || kind==="gasp") Object.assign(pose.face,{eyes:"O", mouth:"o", brows:{ang:-.17,height:.061}});
+    if (kind==="palm") Object.assign(pose.face,{eyes:"line",mouth:"wavy"});
+    if (kind==="chin") Object.assign(pose.face,{eyes:"moon",mouth:"line",lid:.79});
+    if (point) Object.assign(pose.face,{eyes:"moon", mouth:"teeth",brows:{ang:-.32,height:.035}});
+  }
+  const j = solvePose(pose,new THREE.Vector3(Math.sin(pose.turn),0,Math.cos(pose.turn)));
+  for (const s of ["R","L"] as const) {
+    const outward = j.right.clone().multiplyScalar(s==="R" ? 1 : -1);
+    const shoulder = s==="R" ? j.shoulderR : j.shoulderL;
+    const hand = s==="R" ? "handR" : "handL";
+    const active = side==="both" || side===s;
+    const goal = new THREE.Vector3(...base[hand]);
+    if (active) {
+      const [x,y,z] = kind==="gasp" ? [side==="both" ? .116 : .109,-.212,.896] :
+        kind==="palm" ? [.074,.115,.833] : kind==="chin" ? [.09,-.343,.798] :
+        [.576+.07*bounce,-.155,.421];
+      const aim = j.head.clone().addScaledVector(outward,x).addScaledVector(j.front,z);
+      aim.y += y;
+      if (point) {
+        const direction = target ? new THREE.Vector3(...target).sub(shoulder) : j.front.clone().addScaledVector(outward,.42);
+        if (!direction.lengthSq()) direction.copy(j.front);
+        aim.copy(shoulder).addScaledVector(direction.normalize(),1.1);
+      }
+      goal.lerp(aim,w);
+      pose[s==="R" ? "elbowPoleR" : "elbowPoleL"] = outward.multiplyScalar(shock ? 1.5 : 1.16)
+        .addScaledVector(j.front,.38).add(new THREE.Vector3(0,-.86,0)).toArray();
+    }
+    pose[hand] = clearHand(goal,shoulder,j.head,j.front);
+  }
+  return pose;
+}
+
+export const handToMouthGasp = (pose:Pose3, amount=1, hand:HandSide|"both"="R") => gesture(pose,"gasp",amount,hand);
+export const facepalm = (pose:Pose3, amount=1, hand:HandSide="R") => gesture(pose,"palm",amount,hand);
+export const thinkingChin = (pose:Pose3, amount=1, hand:HandSide="R") => gesture(pose,"chin",amount,hand);
+export const shockedDoubleHands = (pose:Pose3, amount=1) => gesture(pose,"shock",amount,"both");
+export const pointAccuse = (pose:Pose3, target?:V3, amount=1, hand:HandSide="R") => gesture(pose,"point",amount,hand,target);

@@ -1,4 +1,6 @@
-# `rick-style-short` v4.0 — Unified Real-Time Film Engine (Three.js + Remotion)
+# Sikap Stories v2
+
+Follow [Start here](START_HERE.md) for this installation. The [production workflow](references/production_workflow.md) covers character review, action scenes, thumbnails, and selective shot revisions. See the [changelog](CHANGELOG.md) for the upstream merge.
 
 An upgraded, schema-driven real-time 3D cartoon film production engine built exclusively on **Three.js + Remotion**, optimized for **Windows 11 + NVIDIA RTX 2050 (4 GB VRAM)** while keeping 100% backward compatibility with `v3.0` (`examples/pirate_ship/` and `kit/`).
 

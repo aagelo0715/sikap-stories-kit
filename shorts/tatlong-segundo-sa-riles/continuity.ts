@@ -2,7 +2,7 @@ import * as T from 'three';
 import {writeFileSync} from 'node:fs';
 import {direction} from './timeline';
 import {actorPose,friends,ben,mother,child} from './cast';
-import {buildCharacter,disposeCharacter,type Style3} from '../../kit/character/build';
+import {buildCharacter,disposeCharacter,type Style3} from '../../kit/cinema/build';
 import type {Pose3} from '../../kit/character/skeleton';
 import {active,clock} from './acting';
 import {evaluateAnimeMode,buildEdgeFramedSpeedWedges} from '../../kit/anime_mode';

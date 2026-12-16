@@ -25,7 +25,7 @@ const out=master?"out/riles/rev3":vaultOnly?"out/riles/vault-preview":"out/riles
 mkdirSync(out,{recursive:true});
 const styles=[ben,mother,...friends,child];
 const ids=["ben","mother","friend1","friend2","toddler"];
-styles.forEach((baseStyle,i)=>reg.register({id:ids[i],displayName:ids[i],role:"cast",baseStyle,
+styles.forEach((baseStyle,i)=>reg.register({id:ids[i],displayName:ids[i],role:"cast",renderer:"cinema",baseStyle,
  restingFace:{eyes:"arc",mouth:"smile"},defaultWardrobeId:"street",wardrobes:{street:{id:"street",label:"street",styleOverrides:{}}},
  voiceAssignment:{voiceId:"Pocholo",language:"fil",pitchHint:"mid",speakingRateWps:2.93},
  animationConfig:{hipHeightD:1.16,breathAmpD:.011,breathPeriodFrames:99,talkHeadBobD:.02,blinkIntervalFrames:99,defaultStrideD:.4}}));
@@ -88,8 +88,8 @@ if(vaultOnly){
  if(complete)throw Error("No cache rebuild in vault review");
  if(!lock.shots.some(s=>s.id==="vault"&&!s.locked&&s.from===1049&&s.to===1088))throw Error("Check vault unlock and range");
 }else{
-const sources=["world.ts","cast.ts","timeline.ts","acting.ts","crossing.ts","kanto.ts","vehicles.ts","art.ts","Root.tsx","reflections.ts","../../kit/character/build.ts","../../kit/action_fx.ts","../../kit/anime_mode.ts","../../kit/telltale_look.ts","../../kit/postfx.ts"].map(n=>readFileSync(dir+"/"+n,"utf8"));
-if(master)for(const name of ["physics_bake.json","../../kit/character/hair.ts","../../kit/character/anime_hair.ts","../../kit/character/clothes.ts","../../kit/character/paint.ts","../../engine/FilmStage.tsx"])
+const sources=["world.ts","cast.ts","timeline.ts","acting.ts","crossing.ts","kanto.ts","vehicles.ts","art.ts","Root.tsx","reflections.ts","../../kit/cinema/build.ts","../../kit/action_fx.ts","../../kit/anime_mode.ts","../../kit/telltale_look.ts","../../kit/postfx.ts"].map(n=>readFileSync(dir+"/"+n,"utf8"));
+if(master)for(const name of ["physics_bake.json","../../kit/cinema/hair.ts","../../kit/character/anime_hair.ts","../../kit/cinema/clothes.ts","../../kit/character/paint.ts","../../engine/FilmStage.tsx"])
   sources.push(readFileSync(dir+"/"+name,"utf8"));
 const version=hashObject(sources);
 if(lock.shots.some(s=>s.locked))throw Error("Preserve approvals before generating a new review");

@@ -1,5 +1,5 @@
 import * as T from "three";
-import {buildCharacter,type Style3} from "../../kit/character/build";
+import {buildCharacter,type Style3} from "../../kit/cinema/build";
 import {local,solvePose,type Pose3,type V3,type Face} from "../../kit/character/skeleton";
 import {attachPingga,pinggaSockets} from "../../kit/grip";
 import {hero,buggy,clock} from "./acting";
@@ -7,7 +7,7 @@ import {ramp,blinkAt,mix3} from "../../kit/character/motion";
 import {contactShadow} from "../../kit/light";
 import {type Art,group,PI,V,type P} from "./art";
 import type {SiteLight} from "../../kit/character/paint";
-import type {HairPreset} from "../../kit/character/hair";
+import type {HairPreset} from "../../kit/cinema/hair";
 
 function outfit(color:string,pants:string,preset:HairPreset,skin:string):Style3 {
   return {stripeA:color,stripeB:color,skin,skinShade:[.83,.66,.71],hat:null,

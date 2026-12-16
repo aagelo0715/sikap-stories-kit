@@ -34,18 +34,35 @@ export interface Face {
   look?: [number, number];                                    // "big" eyes: pupil offset (−1..1)
 }
 
+/** Deterministic hair motion driver (pure function of frame, velocity, bob & wind — Remotion-safe!). */
+export interface HairMotion {
+  /** Timeline frame index (30 fps) */
+  frame?: number;
+  /** Head/body linear velocity in world D/s (or m/s) for inertial trail */
+  vel?: V3;
+  /** Vertical walk/sprint/jump bounce scalar (-1..1) */
+  bob?: number;
+  /** Ambient wind vector [x, y, z] */
+  wind?: V3;
+  /** Optional spring stiffness multiplier (default 1.0) */
+  stiffness?: number;
+}
+
 export interface Pose3 {
-  /** Cloth centre line, in the same D space as the bones. */
   towelTrail?: V3[];
+  /** Reduce the projected head offset as hands approach the face (0–1). */
+  faceContact?: number;
   rolling?: boolean;
   hips: V3;                   // bottom centre of the bean (shirt hem)
   turn: number;               // body turn (rad); 0 = faces +z
   lean?: [number, number];    // rad, torso lean towards world +x and towards world +z
   bend?: [number, number];    // D, spine bend (world x, z)
-  head?: { turn?: number; tilt?: number; dx?: number; dy?: number; faceY?: number; hatY?: number; hatTilt?: number; swing?: number }; // hatY/hatTilt: the bandana is redrawn higher or pushed back
+  head?: { turn?: number; tilt?: number; dx?: number; dy?: number; faceY?: number; hatY?: number; hatTilt?: number; swing?: number; hairMotion?: HairMotion }; // hatY/hatTilt: the bandana is redrawn higher or pushed back
   footR: Foot; footL: Foot;   // R = the character's right, L = left
   handR: V3; handL: V3;
   coat?: number;              // −1..1: sideways swing of the coat tail and fur collar (what the motion drags)
+  /** Deterministic spring-damper pendulum sway [lateralRad, fwdRad] for 3D School ID lanyard on chest */
+  idSway?: [number, number];
   hook?: number;              // rad: spin of the hook around the forearm (style with `hook`)
   /** RUBBER arm: that side's arm leaves the shoulder and passes through these points (D); the last one is the hand. When missing = normal IK arm. */
   rubber?: { R?: V3[]; L?: V3[]; /** fist scale at the end of the rubber arm (1 if missing) */ fist?: number; /** rubber stroke thickness (× normal; 1.12 if missing) */ r?: number };

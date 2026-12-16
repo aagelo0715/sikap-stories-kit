@@ -16,7 +16,13 @@ export function drawLooseEyes(o: LooseEyes): HTMLCanvasElement {
     const ang = -side * (o.cutAng ?? 0);
     x.save(); x.rotate(ang); x.beginPath(); x.rect(-1, -ry + 2 * ry * (o.cut ?? 0) - Math.abs(Math.sin(ang)) * rx * 0.5, 2, 2); x.clip(); x.rotate(-ang);
     x.fillStyle = "#F6F3EA"; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); x.fill();
-    if (o.pupil !== null) { const p = o.pupil ?? [0, 0], r = 0.03 * size * (o.pupilSize ?? 1); x.fillStyle = "#0A080C"; x.beginPath(); x.ellipse(p[0] * rx * 0.55, p[1] * ry * 0.5, r, Math.min(r, ry * 0.8), 0, 0, Math.PI * 2); x.fill(); }
+    if (o.pupil !== null) {
+      const p = o.pupil ?? [0, 0], r = 0.03 * size * (o.pupilSize ?? 1);
+      const cx = p[0] * rx * 0.55, cy = p[1] * ry * 0.5, h = Math.min(r, ry * 0.8);
+      x.fillStyle = "#0A080C"; x.beginPath(); x.ellipse(cx, cy, r, h, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "#FFFFFF"; x.beginPath();
+      x.ellipse(cx - r * 0.32, cy - h * 0.34, r * 0.28, h * 0.28, 0, 0, Math.PI * 2); x.fill();
+    }
     x.restore(); x.restore();
   }
   return c;

@@ -26,11 +26,11 @@ From the workspace root on Windows with Impact installed, use the following exam
 
 ## Notes for the next production
 
-From [Tatlong Segundo v3](../out/riles/rev3/Final-QA.md), 16 December 2026. Keep the delivered cut unchanged. Use these findings when setting up the next episode.
+From the upstream Tatlong Segundo v3 QA notes, 16 December 2026. Keep the delivered cut unchanged. Use these findings when setting up the next episode.
 
 - Check the darkest close-up and the warmest exterior side by side at Stop 3. Eleven sampled frames had low contrast and 16 had too much orange/brown. Try cooler shadow fill, clearer separation between faces and backgrounds, and a neutral reference in the lighting test. Check the histogram again before applying the grade to the whole sequence.
 - Preview the fastest camera move with fine highlights, particles, moving edges and captions. Run clean and captioned scans separately. Check the four adjacent frames around each flagged region for single-frame highlights, edge shimmer or missing poses. Try wider, softer lines or smoother particle fades on confirmed issues. Keep raw detections distinct from the visual verdict.
-- The last clean scan returned 438 detections, the captioned scan 508 and the timing-aware clean scan 411. They overlapped across 546 distinct regions. Use that comparison when judging new results. Keep the strict R21 result visible even when the general look checker passes.
+- The last clean scan returned 438 detections, the captioned scan 508 and the timing-aware clean scan 411. They overlapped across 546 distinct regions. Use that comparison when judging new results. Keep the strict C21 result visible even when the general look checker passes.
 
 ## Character review
 
@@ -43,7 +43,7 @@ Use the actual character builder, approved palette, light and silhouette. Retain
 | Most demanding action pose | Hair and towel clearance, face occlusion, folded limbs and clothing intersections in the real shot |
 | Cast pairing | Relative scale, distinct silhouettes, complementary wardrobe and a smooth rib on crew necks |
 
-Use [R17, R18 and R27](../RULES.md) and the shared character modules. For generated cuts keep blade depth at 25–35% of width, short crown lift at most 8% including ink, one #1A110E contour, fine comb marks and a soft base-colour sheen capped at 11%. Hair uses roughness 0.92, metalness 0 and environment intensity 0.20. Keep hair highlights independent of the warm rim on the set.
+Use [R17, C18 and C27](../RULES.md) and the shared character modules. For generated cuts keep blade depth at 25–35% of width, short crown lift at most 8% including ink, one #1A110E contour, fine comb marks and a soft base-colour sheen capped at 11%. Hair uses roughness 0.92, metalness 0 and environment intensity 0.20. Keep hair highlights independent of the warm rim on the set.
 
 For polos use compact flaps with #1E1410 ink, a contact shadow and a 9% lighter fabric colour. Keep the 15 mm sleeve root inset at the kit’s 0.5 m scale. The cuff texture belongs at the distal end. The crew rib replaces the painted V. Check both shoulders and the exposed seam in a turned pose. For folded poses consider `surfaceFace` and `shorts.trimToCuff` if the artwork crosses nearer fabric.
 

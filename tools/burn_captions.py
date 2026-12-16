@@ -36,8 +36,9 @@ def load_words(path):
         w = str(item.get("w", "")).strip()
         if not w:
             continue
-        s = item["s"] if "s" in item else item["a"]
-        e = item["e"] if "e" in item else item["b"]
+        # Prioritize a/b (cartoon-shorts-kit) before s/e so sentence-index 's' in words_<lang>.json is never read as start time
+        s = item["a"] if "a" in item else item["s"]
+        e = item["b"] if "b" in item else item["e"]
         out.append({"w": w, "s": float(s), "e": float(e)})
     return out
 

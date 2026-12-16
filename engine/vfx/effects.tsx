@@ -119,8 +119,45 @@ export function createVfx3dSystem(maxParticles = 48): Vfx3dSystem {
   return { group, update, dispose };
 }
 
+type ScreenPoint = {x:number; y:number};
+const emotions = new Set(["sweat_drop","anger_vein","shock_spikes","gloom_lines","sparkle_pop"]);
+
+function EmotionOverlay({cue,u,hero}: {cue:VfxCueSpec; u:number; hero?:ScreenPoint}) {
+  const burst = cue.type==="shock_spikes", drop = cue.type==="sweat_drop";
+  const bounce = 1 - Math.exp(-13*u)*Math.cos(u*21);
+  const scale = clamp(cue.anchor?.scale ?? 1,.25,1.75);
+  const size = (burst ? .76 : .18) * scale;
+  const x = clamp(cue.anchor?.x ?? (hero ? hero.x+(burst ? 0 : .215) : burst ? .5 : .74), .06, .94);
+  const y = clamp((cue.anchor?.y ?? (hero ? hero.y-(burst ? 0 : .088) : burst ? .32 : .23)) +
+    (drop ? .068*smooth(u) : 0), .055, .61);
+  const fade = (1-smooth(clamp((u-.78)/.22))) * clamp(cue.intensity ?? 1);
+  const pulse = cue.type==="anger_vein" ? 1+.108*Math.sin(u*Math.PI*6) : 1;
+  const ink = "#40202a";
+  return <div style={{position:"absolute",inset:"0 0 34% 0",overflow:"hidden"}}>
+    <svg viewBox="-60 -60 120 120" style={{position:"absolute",left:x*100+"%",top:y/.66*100+"%",
+      width:size*100+"%",height:"auto",opacity:fade,transform:"translate(-50%,-50%) scale("+(bounce*pulse)+")"}}
+      strokeLinejoin="round" strokeLinecap="round">
+      {drop && <g transform="rotate(-17)">
+        <path d="M0 -49 C-7 -24 -34 0 -32 19 C-29 59 32 58 32 18 Q32 2 0 -49Z" fill="#35baff" stroke="#163d64" strokeWidth="5"/>
+        <path d="M-22 23 Q-4 42 23 14 Q21 50 -12 38Z" fill="#087ecd"/>
+        <path d="M-4 -20 Q-22 1 -20 13" fill="none" stroke="white" strokeWidth="8"/>
+        <circle cx="-12" cy="25" r="4" fill="white"/>
+      </g>}
+      {cue.type==="anger_vein" && [0,90,180,270].map(a=><path key={a} transform={"rotate("+a+")"}
+        d="M-45 -14 Q-14 -12 -14 -45 L-4 -46 Q-2 -2 -46 -4Z" fill="#fa4239" stroke="#751e2a" strokeWidth="3"/>)}
+      {burst && [-121,-69,-45,-20,7,32,54,73,122,148,210].map((a,i)=><path key={i} transform={"rotate("+a+")"}
+        d={"M-2.5 -38 L0 -"+(i%2 ? 50 : 58)+" L2.5 -38 L0 -34Z"} fill="#ffe89b" stroke={ink} strokeWidth="1.35"/>)}
+      {cue.type==="gloom_lines" && Array.from({length:7},(_,i)=><path key={i}
+        d={"M"+(i*12-36)+" -36 q-3 19 0 "+(57+17*Math.sin(i*4+u*4))+" q6 -24 3 -55Z"} fill="#302d68"/>)}
+      {cue.type==="sparkle_pop" && [[-18,-10,1],[29,16,.54],[16,-34,.36]].map(([sx,sy,k],i)=>
+        <path key={i} transform={"translate("+sx+","+sy+") scale("+k*(.88+.12*Math.sin(u*15+i))+")"}
+          d="M0 -43 Q4 -6 34 0 Q4 6 0 43 Q-4 6 -34 0 Q-4 -6 0 -43Z" fill="#fffdec" stroke="#ffb21b" strokeWidth="6"/>)}
+    </svg>
+  </div>;
+}
+
 /** Deterministic Remotion 2D screen-space VFX overlays (speed_lines, dramatic_face_shadow, comedic_reaction, dramatic_reveal). */
-export const VfxOverlay2D: React.FC<{ frame: number; cues: VfxCueSpec[] }> = ({ frame, cues }) => {
+export const VfxOverlay2D: React.FC<{ frame: number; cues: VfxCueSpec[]; heads?: Map<string,ScreenPoint>; heroId?: string }> = ({ frame, cues, heads, heroId }) => {
   const active = cues.filter((c) => c.enabled && frame >= c.fromFrame && frame <= c.toFrame);
   if (!active.length) return null;
 
@@ -131,6 +168,11 @@ export const VfxOverlay2D: React.FC<{ frame: number; cues: VfxCueSpec[] }> = ({ 
         const env = Math.sin(Math.PI * clamp(u));
         const intensity = cue.intensity ?? 1;
 
+        if (emotions.has(cue.type)) {
+          const hero = heads?.get(cue.targetCharacterId ?? heroId ?? "") ?? heads?.values().next().value;
+          const phase = (frame-cue.fromFrame+1)/Math.max(2,cue.toFrame-cue.fromFrame+2);
+          return <EmotionOverlay key={cue.id} cue={cue} u={phase} hero={hero}/>;
+        }
         if (cue.type === "speed_lines") {
           const lines = Array.from({ length: 24 }, (_, i) => {
             const ang = (i / 24) * Math.PI * 2 + (frame % 3) * 0.04;

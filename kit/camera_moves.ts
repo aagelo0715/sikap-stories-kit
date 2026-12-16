@@ -1,5 +1,6 @@
 // KIT · FLYING CAMERAS — Reusable dramatic 3D camera sweeps (dolly-zooms, overhead crane drops,
 // heroic low-angle pushes, orbit arcs) built to pass Rule 13 (maxTurnDeg <= 2 outside declared sweeps/cuts).
+import * as THREE from "three";
 import { clamp, mix, mix3, smooth } from "./character/motion";
 import type { CamFrame, V3 } from "../checkers/camera_check";
 
@@ -134,7 +135,8 @@ export function composeFlyingShots(segments: FlyingShotSegment[]): {
   const sweeps: { f0: number; f1: number }[] = [];
   for (let i = 0; i < sorted.length; i++) {
     if (i > 0) cuts.push(sorted[i].from);
-    if (sorted[i].isWhipSweep) sweeps.push({ f0: sorted[i].from, f1: sorted[i].to });
+    const move = sorted[i].evalFrame;
+    if (sorted[i].isWhipSweep || ("isWhipSweep" in move && move.isWhipSweep)) sweeps.push({ f0: sorted[i].from, f1: sorted[i].to });
   }
   const shot = (F: number): CamFrame => {
     const seg = sorted.find((s) => F >= s.from && F <= s.to) ?? sorted[sorted.length - 1];
@@ -143,4 +145,54 @@ export function composeFlyingShots(segments: FlyingShotSegment[]): {
     return seg.evalFrame(t01, lf);
   };
   return { shot, cuts, sweeps };
+}
+
+export interface BeatMove {
+  fromPos: V3;
+  toPos?: V3;
+  fromTarget: V3;
+  toTarget?: V3;
+  fovFrom?: number;
+  fovTo?: number;
+  roll?: [number, number];
+}
+
+/** Pure, normalized move. The pan occupies 80% of the beat, leaving two frames to settle. */
+export function flyWhipPan(o: BeatMove) {
+  const end = o.toTarget ?? o.fromTarget;
+  const eye = o.toPos ?? o.fromPos;
+  // Project the change of view onto camera right/up, including reversed and vertical sweeps.
+  const a = new THREE.Vector3(...o.fromTarget).sub(new THREE.Vector3(...o.fromPos)).normalize();
+  const b = new THREE.Vector3(...end).sub(new THREE.Vector3(...eye)).normalize();
+  const right = a.clone().cross(new THREE.Vector3(0,1,0)).normalize();
+  const up = right.clone().cross(a);
+  const dx = b.dot(right), dy = b.dot(up);
+  const length = Math.hypot(dx,dy) || 1;
+  const run = (t01: number): CamFrame => {
+    const t = clamp(t01), u = clamp(t / .80), settle = clamp((t - .80) / .20);
+    const e = 1.022 * smooth(u) - .022 * smooth(settle);
+    const strength = t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI*t)**2;
+    return {
+      pos: mix3(o.fromPos, eye, e), target: mix3(o.fromTarget, end, e),
+      fov: clamp(mix(o.fovFrom ?? 54, o.fovTo ?? o.fovFrom ?? 54, e), 22, 110),
+      roll: mix(o.roll?.[0] ?? 0, o.roll?.[1] ?? 0, e) + 1.3 * strength,
+      whipBlurVec: [.049 * dx / length, .028 * dy / length], whipBlurStrength: strength,
+    };
+  };
+  return Object.assign(run, {isWhipSweep:true});
+}
+
+/** Snap the lens, with a small Dutch kick that returns exactly to the authored roll. */
+export function flyPunchIn(o: BeatMove) {
+  return (t01: number): CamFrame => {
+    const t = clamp(t01), e = 1 - (1 - t)**3;
+    const kick = t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI*t);
+    return {
+      pos: mix3(o.fromPos, o.toPos ?? o.fromPos, e),
+      target: mix3(o.fromTarget, o.toTarget ?? o.fromTarget, e),
+      fov: clamp(mix(o.fovFrom ?? 52, o.fovTo ?? (o.fovFrom ?? 52)*.66, e),22,110),
+      roll: mix(o.roll?.[0] ?? 0,o.roll?.[1] ?? 0,e) + kick*(.46 + .96*Math.sin(2*Math.PI*t)),
+      whipBlurVec: [.006, -.011], whipBlurStrength: .42*kick,
+    };
+  };
 }
