@@ -70,20 +70,20 @@ export const mountLight = (scene: THREE.Scene, gl: THREE.WebGLRenderer, P: Palet
   const fit = (cam: THREE.PerspectiveCamera, far = 42, ceiling = 13) => {
     cam.updateMatrixWorld();
     const t = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let i = 0; i <= 6; i++) {
       const d = Math.max(cam.near, 0.2) + (far - 0.2) * (i / 6) ** 1.5;
       tmp.set(sx * t * cam.aspect * d, sy * t * d, -d).applyMatrix4(cam.matrixWorld);
-      for (const yy of [THREE.MathUtils.clamp(tmp.y, -0.5, ceiling), 0]) { const q = new THREE.Vector3(tmp.x, yy, tmp.z), lx = q.dot(ex), ly = q.dot(ey);
-        x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly); }
+      for (const yy of [THREE.MathUtils.clamp(tmp.y, -0.5, ceiling), 0]) { const q = new THREE.Vector3(tmp.x, yy, tmp.z), lx = q.dot(ex), ly = q.dot(ey), lz = q.dot(ez);
+        x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); y0 = Math.min(y0, ly); y1 = Math.max(y1, ly); z0 = Math.min(z0, lz); z1 = Math.max(z1, lz); }
     }
-    // tall things cast shadow from outside the frame: margin towards the sun
-    const hx = Math.ceil(((x1 - x0) / 2 + 1.5) * 2) / 2, hy = Math.ceil(((y1 - y0) / 2 + 1.5) * 2) / 2, tx = (2 * hx) / N, ty = (2 * hy) / N;
-    const cx = Math.round((x0 + x1) / 2 / tx) * tx, cy = Math.round((y0 + y1) / 2 / ty) * ty;
-    const focus = new THREE.Vector3().addScaledVector(ex, cx).addScaledVector(ey, cy);
-    sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(sunDir, 200);
+    // tall things cast shadow from outside the frame: margin towards the sun; include ez center so multi-set offsets (X=200/400/600) stay centered in [near, far]!
+    const hx = Math.ceil(((x1 - x0) / 2 + 2.0) * 2) / 2, hy = Math.ceil(((y1 - y0) / 2 + 2.0) * 2) / 2, tx = (2 * hx) / N, ty = (2 * hy) / N;
+    const cx = Math.round((x0 + x1) / 2 / tx) * tx, cy = Math.round((y0 + y1) / 2 / ty) * ty, cz = (z0 + z1) / 2;
+    const focus = new THREE.Vector3().addScaledVector(ex, cx).addScaledVector(ey, cy).addScaledVector(ez, cz);
+    sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(sunDir, 48);
     const c = sun.shadow.camera;
-    c.left = -hx; c.right = hx; c.top = hy; c.bottom = -hy; c.near = 80; c.far = 330; c.updateProjectionMatrix();
+    c.left = -hx; c.right = hx; c.top = hy; c.bottom = -hy; c.near = 1; c.far = 115; c.updateProjectionMatrix();
     sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
   };
   const move = (dir: THREE.Vector3) => { sunDir.copy(dir).normalize(); ez.copy(sunDir); ex.set(0, 1, 0).cross(ez).normalize(); ey.copy(ez).cross(ex).normalize(); };

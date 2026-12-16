@@ -1,16 +1,27 @@
 // PHASE 6 · CINEMATIC CAMERA DIRECTOR
-// Implements 13 reusable camera presets:
+// Implements 15 reusable camera presets:
 //   establishing, medium, closeup, extreme_closeup, ots, tracking, dolly,
-//   reveal_pan, object_insert, reaction, snap_zoom, low_angle, rack_focus.
+//   reveal_pan, object_insert, reaction, snap_zoom, whip_pan, punch_in, low_angle, rack_focus.
 // Includes smooth easing/damping, subject tracking, wall/furniture collision avoidance,
 // caption-safe vertical framing (eyes outside 67-75% band), Rule 13 turn-rate compliance,
 // and 180-degree screen-direction continuity auditing across multi-shot films.
+import { flyWhipPan, flyPunchIn } from "../../kit/camera_moves";
 import type { V3 } from "../../kit/character/skeleton";
 import { clamp, mix, mix3, smooth } from "../../kit/character/motion";
 import type { CameraDirectionSpec, CameraPresetId } from "../schema";
 import type { InteractionAnchorRegistry } from "../interaction/anchors";
 
+/** Inclusive range, shared with the QA sweep declaration. */
+export function beatWindow(spec: CameraDirectionSpec, durationFrames: number) {
+  const whip = spec.preset === "whip_pan";
+  const count = Math.min(durationFrames, clamp(Math.round(spec.moveFrames ?? (whip ? 9 : 5)), whip ? 6 : 3, whip ? 9 : 5));
+  const f0 = clamp(Math.round(spec.moveStart ?? 0), 0, durationFrames - count);
+  return {f0, f1: f0 + count - 1};
+}
+
 export interface EvaluatedCameraFrame {
+  whipBlurVec?: [number, number];
+  whipBlurStrength?: number;
   pos: V3;
   target: V3;
   fov: number;
@@ -129,6 +140,15 @@ export function evaluateCameraDirection(opts: {
           f0: spec.fov ?? 52,
           f1: spec.fovEnd ?? 48,
         };
+      case "whip_pan":
+      case "punch_in": {
+        const whip = p === "whip_pan";
+        const eye: V3 = [baseHead[0] + fwdX*1.6, baseHead[1]-.10, baseHead[2] + fwdZ*1.6];
+        const hero: V3 = [baseHead[0], baseHead[1]-.10, baseHead[2]];
+        const start: V3 = whip ? [hero[0] + rightX*.96, hero[1], hero[2] + rightZ*.96] : hero;
+        const f0 = spec.fov ?? 52;
+        return {p0:eye,p1:eye,t0:start,t1:hero,f0,f1:spec.fovEnd ?? (whip ? f0 : f0*.66)};
+      }
       case "reveal_pan":
         return {
           p0: [baseFeet[0] + 1.85, 1.42, baseFeet[2] + 2.25],
@@ -193,23 +213,39 @@ export function evaluateCameraDirection(opts: {
   };
 
   const d = presetDefaults(spec.preset);
-  if (spec.fromPos && spec.toPos) {
-    pos = mix3(spec.fromPos, spec.toPos, e);
-  } else if (spec.fromPos) {
-    pos = mix3(spec.fromPos, [spec.fromPos[0] - 0.15, spec.fromPos[1] - 0.02, spec.fromPos[2] - 0.22], e);
+  let whipBlurStrength = 0;
+  let whipBlurVec: [number,number] = [0,0];
+  if (spec.preset === "whip_pan" || spec.preset === "punch_in") {
+    const {f0, f1} = beatWindow(spec,durationFrames);
+    const move = spec.preset === "whip_pan" ? flyWhipPan : flyPunchIn;
+    const c = move({
+      fromPos: spec.fromPos ?? d.p0, toPos: spec.toPos ?? spec.fromPos ?? d.p1,
+      fromTarget: spec.fromTarget ?? d.t0,
+      toTarget: spec.toTarget ?? (spec.preset === "punch_in" ? spec.fromTarget : undefined) ?? d.t1,
+      fovFrom: d.f0, fovTo: d.f1, roll:[spec.roll ?? 0, spec.rollEnd ?? spec.roll ?? 0],
+    })((F - f0)/Math.max(1,f1 - f0));
+    pos = c.pos; target = c.target; fov = c.fov; roll = c.roll ?? 0;
+    whipBlurVec = c.whipBlurVec ?? [0,0];
+    whipBlurStrength = c.whipBlurStrength ?? 0;
   } else {
-    pos = mix3(d.p0, d.p1, e);
-  }
+    if (spec.fromPos && spec.toPos) {
+      pos = mix3(spec.fromPos, spec.toPos, e);
+    } else if (spec.fromPos) {
+      pos = mix3(spec.fromPos, [spec.fromPos[0] - 0.15, spec.fromPos[1] - 0.02, spec.fromPos[2] - 0.22], e);
+    } else {
+      pos = mix3(d.p0, d.p1, e);
+    }
 
-  if (spec.fromTarget && spec.toTarget) {
-    target = mix3(spec.fromTarget, spec.toTarget, e);
-  } else if (spec.fromTarget) {
-    target = [...spec.fromTarget];
-  } else {
-    target = mix3(d.t0, d.t1, e);
-  }
+    if (spec.fromTarget && spec.toTarget) {
+      target = mix3(spec.fromTarget, spec.toTarget, e);
+    } else if (spec.fromTarget) {
+      target = [...spec.fromTarget];
+    } else {
+      target = mix3(d.t0, d.t1, e);
+    }
 
-  fov = spec.fov !== undefined ? mix(spec.fov, fovEnd, e) : mix(d.f0, d.f1, e);
+    fov = spec.fov !== undefined ? mix(spec.fov, fovEnd, e) : mix(d.f0, d.f1, e);
+  }
   fov = clamp(fov, 22, 110);
   roll = clamp(roll, -18, 18);
 
@@ -249,7 +285,7 @@ export function evaluateCameraDirection(opts: {
     subjectScreenY = calcSubjectScreenY(pos, target, fov);
   }
 
-  return { pos, target, fov, roll, focusDistM, collisionAdjusted, subjectScreenY };
+  return { pos, target, fov, roll, whipBlurVec, whipBlurStrength, focusDistM, collisionAdjusted, subjectScreenY };
 }
 
 /**

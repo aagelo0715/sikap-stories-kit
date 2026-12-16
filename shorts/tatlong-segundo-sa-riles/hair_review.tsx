@@ -6,7 +6,7 @@ import {FilmStage,type SetBuilder} from "../../engine/FilmStage";
 import {review} from "./film";
 import {actorPose,mother,vaultBen} from "./cast";
 import {createTelltaleLook} from "../../kit/telltale_look";
-import {buildCharacter,disposeCharacter} from "../../kit/character/build";
+import {buildCharacter,disposeCharacter} from "../../kit/cinema/build";
 import {setSky} from "../../kit/light";
 import {runRealismGate} from "../../checkers/realism_gate";
 

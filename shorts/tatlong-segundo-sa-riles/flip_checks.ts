@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {checkContacts} from '../../checkers/contacts';
 import {checkCamera} from '../../checkers/camera_check';
 import {checkActionPose} from '../../checkers/action_gate';
-import {buildCharacter,disposeCharacter} from '../../kit/character/build';
+import {buildCharacter,disposeCharacter} from '../../kit/cinema/build';
 import {loadShotsLock,planLockedShotRenders} from '../../kit/shot_lock';
 import {vaultBen,vaultHair,bimpo,flipHair} from './cast';
 import {hero,flipAngle,flipFrames} from './acting';

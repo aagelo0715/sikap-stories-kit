@@ -3,18 +3,49 @@
 // (the outline does not change when turning and the drawing slides); arms and legs = curved ink strokes through the IK joints;
 // hands = small dark balls; feet = a hook of the same stroke; bandana and knot = volumes; face = a layer that slides inside the circle (k = 0.5).
 import * as THREE from "three";
+import { shortsCuffInterior } from "./clothes";
 import { DIM, solvePose, type Joints, type Pose3, type V3 } from "./skeleton";
-import { HAND_INK, applySiteLight, paintMat, inkMat, cigarTip, faceTex, bandanaTex, stripesTex, clothesTex, sleeveTex, blobTex, INK, type Layer, type SiteLight, type Mark } from "./paint";
+import { HAND_INK, applySiteLight, paintMat, inkMat, cigarTip, faceTex, bandanaTex, stripesTex, clothesTex, sleeveTex, schoolIdTex, blobTex, clothWrinkleNormalTex, INK, type Layer, type SiteLight, type Mark } from "./paint";
 import { backness, edgeGeo, capGeo, makeHat, type Hat } from "./hats";
-import { makeAnyHair, type AnyHair, type HairPreset, type SculptedHairSpec } from "./hair";
+import {
+  makeAnyHair,
+  getPreloadedHairGlb,
+  preloadHairGlb,
+  tuckHairUnderHeadprop,
+  type AnyHair,
+  type HairGlbSpec,
+  type HairMotionInput,
+  type HairPreset,
+  type SculptedHairSpec,
+} from "./hair";
+import { getHeadpropTuckZone, makeHeadprop, type HeadpropSpec, type HeadpropType } from "./headprops";
+import {
+  buildClothing3D,
+  type Clothing3DSpec,
+  type CollarDebugOpts,
+  type CollarPresetName,
+  type CollarType,
+  type CollarV2Params,
+  type PartialCollarV2Params,
+} from "./clothes";
 import { sword, hook } from "./props3";
-import {garmentDetails,shortsPanel,type Wardrobe} from "./clothes";
-import {cottonMaterial} from "./paint";
-import {makeHeadprop,tuckCrown,type HeadpropSpec} from "./headprops";
-import {hairGlbAt,type HairGlb} from "./hair_deck";
-export type {HeadpropSpec,HairGlb,Wardrobe};
 
-export type { HairPreset, SculptedHairSpec, AnyHair };
+export type {
+  HairPreset,
+  SculptedHairSpec,
+  HairGlbSpec,
+  HairMotionInput,
+  AnyHair,
+  HeadpropSpec,
+  HeadpropType,
+  Clothing3DSpec,
+  CollarType,
+  CollarPresetName,
+  CollarV2Params,
+  PartialCollarV2Params,
+  CollarDebugOpts,
+};
+export { preloadHairGlb };
 
 /** Configurable 3D upper-arm sleeve mounted to each shoulder/upper-arm IK bone (Upgrade 1). */
 export interface SleeveSpec {
@@ -36,22 +67,44 @@ export interface SleeveSpec {
   inkWidth?: number;
 }
 
+/** Configurable 3D upper-leg shorts/pant-leg sleeve mounted to each upper-thigh IK bone (mirrors SleeveSpec!). */
+export interface ShortsSpec {
+  /** Fraction of hip->knee length covered by shorts leg (0.62 = school/casual shorts, 0.92 = long pants, default 0.68) */
+  lengthFrac?: number;
+  /** Radius at upper-thigh hip socket in D (default 0.165) */
+  hipRadius?: number;
+  /** Radius at open shorts leg hem in D (default 0.132) */
+  hemRadius?: number;
+  /** Shorts fabric color; omitted => auto-inferred from lowest clothes band layer */
+  color?: string;
+  /** Optional contrasting leg hem trim color */
+  hemColor?: string;
+  /** Optional hem trim band fraction (default 0.16) */
+  hemFrac?: number;
+  /** Warm dark-brown #2B1B12 ink outline thickness in D (default 0.022) */
+  inkWidth?: number;
+}
+
+/** 3D School ID card hanging on a lanyard from the neck/collar with deterministic spring-damper pendulum sway */
+export interface SchoolIdSpec {
+  /** Lanyard strap color (e.g. "#C82D2A" red or "#1F4F96" DepEd navy) */
+  lanyardColor?: string;
+  /** ID card background color (default "#F8F6EE") */
+  cardColor?: string;
+  /** ID card header banner color (default "#1F4F96") */
+  accentColor?: string;
+  /** Top banner text (default "DEPED ELEM") */
+  schoolName?: string;
+  /** Bottom label text (default "GRADE 4") */
+  label?: string;
+  /** Card size scale multiplier (default 1.0) */
+  size?: number;
+}
+
 /** 3D object attached to the torso, which turns with it: s = height (D), ang = angle around (rad, + = the character's left), out = gap, el = grip elevation, az = outward opening. */
 export interface Hanging { t: "sword"; sheath: string; grip: string; s: number; ang: number; out: number; el: number; az?: number }
 
-export interface ShortsSpec {
-  trimToCuff?: boolean;
-  color: string;
-  cuffColor?: string;
-  lengthFrac?: number;
-}
-
-export interface Style3 extends Wardrobe {
-  surfaceFace?: boolean;
-  headprop?:HeadpropSpec;
-  hairGlb?:HairGlb;
-  shorts?: ShortsSpec | false;
-  towelColor?: string;
+export interface Style3 {
   stripeA: string; stripeB: string;    // shirt (sheet §8)
   bandana: string; dots: string;
   skin: string; skinShade: [number, number, number];
@@ -59,9 +112,25 @@ export interface Style3 extends Wardrobe {
   width?: number;                      // bean width scale (1 = 0.73 D)
   clothes?: Layer[];                   // clothes in layers on the torso texture (when missing: striped shirt)
   hat?: Hat | null;                    // when missing: polka-dot bandana; null = no hat
+  /** Hair-aware PBR + #1A110E ink-outlined 3D headprop (automatically tucks crown hair under dome — 0 clipping!). */
+  headprop?: HeadpropSpec | null;
   hair?: AnyHair;
+  /** Optional HairDeck-exported .glb hair card mesh URL (preloaded via preloadHairGlb(); falls back to sty.hair if not yet preloaded). */
+  hairGlb?: string;
+  /** Optional uniform scale multiplier for hairGlb after auto-fitting to skull (default 1.0). */
+  hairScale?: number;
+  /** Optional local head-space [x, y, z] offset in D for hairGlb (default [0, 0, 0]). */
+  hairOffset?: V3;
+  /** Optional subtle #2B1B12 inverted-hull ink outline width in D for hairGlb (default 0.012; 0 disables). */
+  hairInkWidth?: number;
   /** 3D upper-arm sleeves inheriting shirt material (enabled by default; set false for sleeveless). */
   sleeves?: SleeveSpec | false;
+  /** 3D upper-leg shorts/pant sleeves mounted to upper-thigh IK bones (prevents bare stick legs poking out of pelvis). */
+  shorts?: ShortsSpec | false;
+  /** True 3D sculptural clothing relief (3D collars, untucked flared hem / tucked 3D belt + buckle, chest pocket, wrinkle normal map & ink folds). */
+  clothing3d?: Clothing3DSpec;
+  /** 3D School ID card on neck lanyard with spring-damper pendulum sway physics. */
+  schoolId?: SchoolIdSpec;
   mark?: Mark;
   seed?: number;                       // "hand-drawn" shape of head and torso; when missing it comes from the style itself
                         // at most one mark on the face
@@ -75,10 +144,21 @@ export interface Style3 extends Wardrobe {
   size?: number;                                                           // scale of the whole character from the feet (1.07 = 7 % taller)
   ponytail?: { color: string; band: string; az?: number; length?: number }; // braided ponytail coming out of the nape towards az (rad; 0 = the face), sways with head.swing
 }
+export type CharacterStyle = Style3;
 export const RED_PIRATE: Style3 = { stripeA: "#E54826", stripeB: "#F9F0E7", bandana: "#E13525", dots: "#FBEDE6", skin: "#FBF6F1", skinShade: [0.916, 0.89, 0.946] };
 export const BLUE_PIRATE: Style3 = { stripeA: "#384786", stripeB: "#F5ECE8", bandana: "#2C8ADC", dots: "#F4F4FB", skin: "#FDF8F5", skinShade: [0.9, 0.885, 0.95], width: 1.04 };
 
-export interface Env { frame?:number; cam: V3; light: V3; ground?: number; shadow?: string; shadowStrength?: number; shadowLength?: number; site?: SiteLight }
+export interface Env {
+  cam: V3;
+  light: V3;
+  ground?: number;
+  shadow?: string;
+  shadowStrength?: number;
+  shadowLength?: number;
+  site?: SiteLight;
+  /** Optional Collar V2 topology wireframe & invisible head collision envelope debug visualizer */
+  collarDebug?: CollarDebugOpts;
+}
 
 // ---------- bean profile: (s, r) by parameter q, with an analytic normal ----------
 function beanProfile(q: number): { s: number; r: number } {
@@ -95,35 +175,50 @@ for (let i = 1; i <= 6; i++) QS.push(0.75 + (0.25 * i) / 6);
 const SEG_A = 32;
 
 /** Bean swept along the spine. extra > 0 = ink shell (painted on the inside). Round sections: the outline does not depend on the turn. */
-function beanGeo(jt: Joints, extra: number, width = 1, toCam?: THREE.Vector3, seed = 0, rolling=false,tucked?:boolean): THREE.BufferGeometry {
+function beanGeo(
+  jt: Joints,
+  extra: number,
+  width = 1,
+  toCam?: THREE.Vector3,
+  seed = 0,
+  opts?: { untuckedFlare?: boolean; seamlessShorts?: boolean }
+): THREE.BufferGeometry {
   // Shape and line measured on the target style: seen from the camera the bean is not symmetric (the right side of the image more curved, the left one straighter)
   // and the outline is 0.066 D on the right, 0.023 D on the left and 0.072 D at the bottom. Computed relative to the camera: it does not turn with the body and the clothes slide inside.
   const lat = new THREE.Vector3(), rad = new THREE.Vector3(), shapeAmp = toCam ? 0.04 + 0.02 * randS(seed, 4) : 0;
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
+  const untucked = Boolean(opts?.untuckedFlare);
+  const seamlessShorts = Boolean(opts?.seamlessShorts);
+  const pf = (t: number) => {
+    const o = beanProfile(t);
+    let r = o.r * width;
+    // Continuous untucked shirt flare directly on the single torso mesh (zero bolted belly band!)
+    if (untucked && o.s >= 0.30 && o.s <= 0.62) {
+      const aboveHem = THREE.MathUtils.smoothstep(o.s, 0.30, 0.355);
+      const decayUp = Math.exp(-Math.pow((o.s - 0.355) / 0.145, 2));
+      r += 0.036 * width * aboveHem * decayUp;
+    }
+    return { s: o.s, r };
+  };
   QS.forEach((q) => {
-    const pf = (t: number) => {
-      const o=beanProfile(t);
-      if(tucked===undefined)return {s:o.s,r:o.r*width};
-      const flare=1-THREE.MathUtils.smoothstep(o.s,.21,.57);
-      return {s:o.s+(tucked?.273:.147)*Math.max(0,1-o.s/.3),r:o.r*width*(1+flare*(tucked?-.045:.079))};
-    };
     const a0 = pf(Math.max(0, q - 1e-3)), a1 = pf(Math.min(1, q + 1e-3)), a = pf(q);
     let ds = a1.s - a0.s, dr = a1.r - a0.r; const l = Math.hypot(ds, dr) || 1; ds /= l; dr /= l;
     const nr = ds, nt = -dr; // profile normal in (radial, tangent)
     const { p: c, tan } = jt.spine(a.s / DIM.spineLen);
-    // The front projection vanishes in a horizontal dive and flips the
-    // shirt on inversion. Keep the lateral axis continuous through a roll.
-    if (rolling) e1.crossVectors(tan,jt.right).normalize();
-    else e1.copy(jt.front).addScaledVector(tan,-jt.front.dot(tan)).normalize();
+    e1.copy(jt.front).addScaledVector(tan, -jt.front.dot(tan)).normalize();
     e2.crossVectors(tan, e1);
     if (toCam) lat.crossVectors(tan, toCam).normalize();
     const curve = shapeAmp * Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 0.08) / 0.62))), bottom = q < 0.3 ? Math.pow(1 - q / 0.3, 1.5) : 0;
+    // When unified with 3D shorts, suppress the heavy dark bottom pelvis outline across the hip/thigh junction!
+    const shortsInkFade = seamlessShorts && extra > 0 && q < 0.28 ? THREE.MathUtils.smoothstep(q, 0.06, 0.28) * 0.45 : 1.0;
     for (let j = 0; j <= SEG_A; j++) {
       const ang = (j / SEG_A - 0.5) * Math.PI * 2, co = Math.cos(ang), si = Math.sin(ang);
       n.set(0, 0, 0).addScaledVector(e1, co * nr).addScaledVector(e2, si * nr).addScaledVector(tan, nt);
       const side = toCam ? rad.set(0, 0, 0).addScaledVector(e1, co).addScaledVector(e2, si).dot(lat) : 0; // +1 = right edge of the image
-      const r = a.r * (1 + side * curve), thick = toCam ? (1 + 0.48 * side) * (1 - bottom) + 1.62 * bottom : 1;
+      const hemWave = untucked && a.s >= 0.31 && a.s <= 0.48 ? Math.sin(ang * 5 + 0.4) * 0.008 * Math.exp(-Math.pow((a.s - 0.355) / 0.06, 2)) : 0;
+      const r = a.r * (1 + side * curve) + hemWave;
+      const thick = (toCam ? (1 + 0.48 * side) * (1 - bottom) + 1.62 * bottom : 1) * shortsInkFade;
       p.copy(c).addScaledVector(e1, co * r).addScaledVector(e2, si * r).addScaledVector(n, extra * thick * (1 + (toCam ? 0.08 : 0.2) * Math.sin(q * 13 + 1)));
       pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(j / SEG_A, a.s / DIM.spineLen);
     }
@@ -211,8 +306,9 @@ function sleeveGeo(
   rShoulder: number,
   rCuff: number,
   extra = 0,
-  segU = 12,
-  segV = 18
+  segU = 16,
+  segV = 18,
+  taperTopInk = false
 ): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
   const pos: number[] = [];
@@ -225,37 +321,36 @@ function sleeveGeo(
   const e2 = new THREE.Vector3();
   const v = new THREE.Vector3();
   const n = new THREE.Vector3();
-  // Transport each ring's basis along the arm. Independent up-axis tests can
-  // twist adjacent rings by half a turn when a sleeve points nearly down.
-  const lastTan = new THREE.Vector3();
-  const transport = new THREE.Quaternion();
-  const seam = new THREE.Vector3(0,0,1);
+  const refUp = new THREE.Vector3(0, 1, 0);
 
   for (let i = 0; i <= segU; i++) {
     const t = i / segU;
     curve.getPoint(t, p);
     curve.getTangent(t, tan).normalize();
-    if(i===0){
-      if(Math.abs(tan.z)>.97)seam.set(1,0,0);
-      e1.crossVectors(seam,tan).normalize();
-    }else{
-      e1.applyQuaternion(transport.setFromUnitVectors(lastTan,tan));
-      e1.addScaledVector(tan,-tan.dot(e1)).normalize();
+    // Bishop parallel transport: prevents 90° frame flip / jagged notch on long sleeves near vertical angles!
+    if (i === 0) {
+      const ref = Math.abs(tan.dot(refUp)) > 0.85 ? new THREE.Vector3(0, 0, 1) : refUp;
+      e1.crossVectors(ref, tan).normalize();
+    } else {
+      e1.addScaledVector(tan, -e1.dot(tan));
+      if (e1.lengthSq() < 1e-6) e1.set(1, 0, 0).addScaledVector(tan, -tan.x);
+      e1.normalize();
     }
-    lastTan.copy(tan);
     e2.crossVectors(tan, e1).normalize();
 
-    // Rounded shoulder cap at t=0..0.18, smooth sleeve body tapering slightly to cuff hem at t=1
+    // Rounded shoulder/hip cap at t=0..0.16, smooth sleeve/shorts body tapering slightly to cuff hem at t=1
     let r: number;
     if (t < 0.16) {
       const k = t / 0.16;
-      r = rShoulder * (0.48 + 0.52 * Math.sin(k * (Math.PI / 2)));
+      r = rShoulder * (0.58 + 0.42 * Math.sin(k * (Math.PI / 2)));
     } else {
       const k = (t - 0.16) / 0.84;
-      r = THREE.MathUtils.lerp(rShoulder, rCuff, k) + 0.008 * Math.sin(k * Math.PI);
+      r = THREE.MathUtils.lerp(rShoulder, rCuff, k) + 0.006 * Math.sin(k * Math.PI);
     }
-    const rr = r + extra;
-    const pShift = t === 0 && extra > 0 ? -extra * 0.5 : t === 1 && extra > 0 ? extra * 0.4 : 0;
+    // For seamless shorts legs, taper top ink hull to 0 at pelvis socket so zero dark seam line cuts across hips!
+    const effExtra = taperTopInk && extra > 0 ? extra * THREE.MathUtils.smoothstep(t, 0.22, 0.46) : extra;
+    const rr = r + effExtra;
+    const pShift = t === 0 && effExtra > 0 ? -effExtra * 0.4 : t === 1 && effExtra > 0 ? effExtra * 0.35 : 0;
 
     for (let j = 0; j <= segV; j++) {
       const a = (j / segV) * Math.PI * 2;
@@ -265,8 +360,7 @@ function sleeveGeo(
       v.copy(p).addScaledVector(tan, pShift).addScaledVector(n, rr);
       pos.push(v.x, v.y, v.z);
       nor.push(n.x, n.y, n.z);
-      // CanvasTexture flips Y on upload. Its bottom cuff belongs at the wrist end.
-      uv.push(j / segV, 1-t);
+      uv.push(j / segV, t);
     }
   }
   const W = segV + 1;
@@ -275,13 +369,7 @@ function sleeveGeo(
       const a = i * W + j;
       const b = a + W;
       // Outward-facing CCW winding so FrontSide shows shirt texture and BackSide draws thin #2B1B12 ink hull!
-      const face=(u:number,v:number,w:number)=>{
-        const at=(k:number)=>new THREE.Vector3().fromArray(pos,k*3);
-        const normal=new THREE.Vector3().fromArray(nor,3*u);
-        if(at(v).sub(at(u)).cross(at(w).sub(at(u))).dot(normal)<0)idx.push(u,w,v);
-        else idx.push(u,v,w);
-      };
-      face(a,a+1,b);face(a+1,b+1,b);
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -334,34 +422,33 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
   const kl = env.light.join(","), seed = seedOf(sty);
   const ink = once("ink", () => inkMat(INK)), inkInner = once("inkB", () => inkMat(INK, THREE.BackSide)), handMat = once("hand", () => inkMat(HAND_INK));
 
-  // --- torso: bean with the shirt around it ---
-  // A painted V underneath a modeled neckline would remain visible through the rib.
-  const layers=sty.collar==="crew_neck"||sty.collar==="polo_collar"
-    ? sty.clothes?.filter(layer=>layer.t!=="collar") : sty.clothes;
-  const clothesMat = layers?.length
-    ? once(`clothes3|${JSON.stringify(layers)}|${kl}`, () => paintMat({ map: clothesTex(layers, M.spineLen), shade: [0.64, 0.56, 0.76], bright: 0.06, rim: 0.14, paint: 0.6, light: env.light }))
-    : once(`clothes|${sty.stripeA}|${sty.stripeB}|${sty.button}|${kl}`, () => paintMat({ map: stripesTex(sty.stripeA, sty.stripeB, M.spineLen, sty.button), shade: [0.84, 0.78, 0.88], bright: 0.04, rim: 0.1, paint: 0.5, light: env.light }));
-  const motionFrame=env.frame??0;
-  const tailored=!!(sty.collar||sty.lanyard||sty.tucked!==undefined);
-  const fit=tailored?!!sty.tucked:undefined;
-  const gT = beanGeo(jt, 0, sty.width ?? 1, toCam0, seed, pose.rolling,fit);
-  const gTh = beanGeo(jt, tailored?.019:M.inkTorso, sty.width ?? 1, toCam0, seed, pose.rolling,fit);
-  trash.push(gT, gTh);
-  const trackParts=(obj:THREE.Object3D,materials=true)=>{
-    const owned=new Set<THREE.Material|THREE.BufferGeometry>();
-    obj.traverse(o=>{if(o instanceof THREE.Mesh){
-      owned.add(o.geometry);if(materials)for(const m of [o.material].flat())owned.add(m);
-    }});
-    trash.push(...owned);return obj;
-  };
-  const shirt=new THREE.Mesh(gT,tailored?once("cotton"+JSON.stringify([sty.stripeA,layers]),()=>{
-    const map=layers?.length?clothesMat.uniforms.uMap.value.clone():undefined;
-    if(map)map.needsUpdate=true;
-    return cottonMaterial(sty.stripeA,map);
-  }):clothesMat);
-  shirt.name="continuous_shirt";shirt.receiveShadow=shirt.castShadow=tailored;
-  g.add(shirt, new THREE.Mesh(gTh, inkInner));
-  if(tailored)g.add(trackParts(garmentDetails(jt,sty,motionFrame)));
+  // --- torso: bean with the shirt around it (+ subtle cloth wrinkle normal bump & Telltale/anime fold lines when clothing3d is active!) ---
+  const c3d = sty.clothing3d;
+  const wrinkleMode = c3d?.wrinkleMode ?? (c3d?.fit === "tucked" ? "tucked" : "untucked");
+  const clothBump = c3d ? clothWrinkleNormalTex(wrinkleMode) : undefined;
+  const clothBumpScale = c3d?.wrinkleStrength ?? 0.15;
+  const clothesMat = sty.clothes
+    ? once(`clothes3|${JSON.stringify(sty.clothes)}|${c3d ? wrinkleMode : ""}|${kl}`, () =>
+        paintMat({
+          map: clothesTex(sty.clothes!, M.spineLen),
+          bumpMap: clothBump,
+          bumpScale: clothBump ? clothBumpScale : 0,
+          shade: [0.68, 0.62, 0.78],
+          bright: 0.055,
+          rim: 0.12,
+          paint: c3d ? 0.22 : 0.6,
+          light: env.light,
+        })
+      )
+    : once(`clothes|${sty.stripeA}|${sty.stripeB}|${sty.button}|${kl}`, () =>
+        paintMat({ map: stripesTex(sty.stripeA, sty.stripeB, M.spineLen, sty.button), shade: [0.84, 0.78, 0.88], bright: 0.04, rim: 0.1, paint: 0.5, light: env.light })
+      );
+  const beanOpts = { untuckedFlare: c3d?.fit === "untucked", seamlessShorts: Boolean(sty.shorts) };
+  const gT = beanGeo(jt, 0, sty.width ?? 1, toCam0, seed, beanOpts), gTh = beanGeo(jt, M.inkTorso, sty.width ?? 1, toCam0, seed, beanOpts); trash.push(gT, gTh);
+  const torsoMesh = new THREE.Mesh(gT, clothesMat);
+  torsoMesh.castShadow = true;
+  torsoMesh.receiveShadow = true;
+  g.add(torsoMesh, new THREE.Mesh(gTh, inkInner));
 
   // --- arms and legs: 0.06 D stroke through the joints; ball hands; hook feet ---
   const gt = g as THREE.Group, bg = trash as THREE.BufferGeometry[];
@@ -371,75 +458,30 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
   stroke(gt, bg, rR ?? curveJ(jt.shoulderR, jt.elbowR, jt.handR), rR ? M.stroke * (pose.rubber?.r ?? 1.12) : M.stroke, ink);
   stroke(gt, bg, rL ?? curveJ(jt.shoulderL, jt.elbowL, jt.handL), rL ? M.stroke * (pose.rubber?.r ?? 1.12) : M.stroke, ink);
 
-  if (sty.towelColor && pose.towelTrail?.length) {
-    const vertices: number[] = [], indices: number[] = [];
-    pose.towelTrail.forEach((point,i) => {
-      for (const side of [-1,1]) {
-        const edge = new THREE.Vector3(...point).addScaledVector(jt.right,.084*side);
-        edge.y += side*.035*Math.sin(i*.91);
-        vertices.push(...edge.toArray());
-      }
-      const k=2*i;
-      if (i) indices.push(k-2,k-1,k,k,k-1,k+1);
-    });
-    const ribbon = new THREE.BufferGeometry();
-    ribbon.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
-    ribbon.setIndex(indices);
-    ribbon.computeVertexNormals();
-    trash.push(ribbon);
-    const material = once(`towel|${sty.towelColor}|${kl}`, () =>
-      paintMat({color:sty.towelColor,light:env.light,side:THREE.DoubleSide,roughness:1}));
-    const towel = new THREE.Mesh(ribbon,material);
-    towel.name="bimpo";
-    g.add(towel);
-  }
-  if (sty.shorts) {
-    const spec = sty.shorts;
-    const color = spec.cuffColor ?? spec.color;
-    const fabric=once("shorts|"+spec.color,()=>cottonMaterial(spec.color));
-    const cuff = once(`hem|${color}|${kl}`, () =>
-      paintMat({color,light:env.light,roughness:1}));
-    const length = THREE.MathUtils.clamp(spec.lengthFrac ?? .76,.42,.94);
-    for (const [side,hip,knee] of [["R",jt.hipR,jt.kneeR],["L",jt.hipL,jt.kneeL]] as const) {
-      const end = hip.clone().lerp(knee,length);
-      const cloth = shortsPanel(jt,side,end);
-      const hem = new THREE.TorusGeometry(.136,.022,8,24);
-      const cap = new THREE.CircleGeometry(.137,24);
-      trash.push(cloth,hem,cap);
-      const leg = new THREE.Mesh(cloth,fabric);
-      leg.name="shorts_panel";leg.userData.shortsSide = side;
-      const band = new THREE.Mesh(hem,cuff);
-      const inside = new THREE.Mesh(cap,ink);
-      band.position.copy(end);
-      band.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),end.clone().sub(hip).normalize());
-      inside.position.copy(end);
-      inside.quaternion.copy(band.quaternion);
-      leg.castShadow=leg.receiveShadow=true;
-      g.add(leg,inside,band);
-    }
-  }
   // --- 3D upper-arm sleeves mounted to each shoulder/upper-arm IK bone (Upgrade 1) ---
   if (sty.sleeves !== false) {
     const slSpec: SleeveSpec = sty.sleeves ?? {};
-    const slPat = resolveSleevePattern(sty, slSpec);
+    const slPat = { ...resolveSleevePattern(sty, slSpec), folds: Boolean(c3d), stitch: Boolean(c3d) };
     const slMat = once(`sleeve|${JSON.stringify(slPat)}|${kl}`, () => {
       const tex = sleeveTex(slPat);
       return paintMat({
         color: slPat.baseColor,
         map: tex ?? undefined,
-        shade: [0.68, 0.60, 0.76],
-        bright: 0.05,
+        bumpMap: clothBump,
+        bumpScale: clothBump ? clothBumpScale * 0.65 : 0,
+        shade: [0.68, 0.62, 0.78],
+        bright: 0.055,
         rim: 0.12,
         sheen: 0,
         roughness: 0.88,
-        paint: 0.55,
+        paint: c3d ? 0.22 : 0.55,
         light: env.light,
       });
     });
     const slLenFrac = Math.max(0.32, Math.min(0.95, slSpec.lengthFrac ?? 0.68));
     const rSh = slSpec.shoulderRadius ?? 0.142;
     const rCf = slSpec.cuffRadius ?? 0.112;
-    const slInkW = slSpec.inkWidth ?? 0.022;
+    const slInkW = Math.min(0.017, slSpec.inkWidth ?? 0.017);
     const spineMid = jt.spine(0.84).p;
     const armPairs: Array<["R" | "L", THREE.Vector3, THREE.Vector3, THREE.Vector3]> = [
       ["R", jt.shoulderR, jt.elbowR, jt.handR],
@@ -449,15 +491,11 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
       const armPts = side === "R" ? (rR ?? curveJ(sh, el, ha)) : (rL ?? curveJ(sh, el, ha));
       const fullCurve = new THREE.CatmullRomCurve3(armPts, false, "centripetal");
       // Tuck sleeve root slightly into shoulder socket so it NEVER detaches at any arm angle!
-      const rootIn = sh.clone().addScaledVector(fullCurve.getTangent(0),-.046).lerp(spineMid,.045);
-      // The kit uses 0.5 m per head diameter. Move the shoulder seam 15 mm
-      // toward the spine, leaving both the elbow solver and the cuff fixed.
-      const inward=jt.spine(M.shoulderS/M.spineLen).p.sub(sh).setLength(.030);
-      rootIn.add(inward);
+      const rootIn = sh.clone().lerp(spineMid, 0.22);
       const tEnd = Math.min(0.56, slLenFrac * 0.54);
       const sPts = [
         rootIn,
-        sh.clone().addScaledVector(inward,.5),
+        sh.clone(),
         fullCurve.getPoint(tEnd * 0.38),
         fullCurve.getPoint(tEnd * 0.72),
         fullCurve.getPoint(tEnd),
@@ -465,9 +503,7 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
       const gSl = sleeveGeo(sPts, rSh, rCf, 0);
       const gSlInk = sleeveGeo(sPts, rSh, rCf, slInkW);
       trash.push(gSl, gSlInk);
-      const mSl = new THREE.Mesh(gSl, tailored?once("cotton-sleeve"+JSON.stringify(slPat),
-        ()=>cottonMaterial(slPat.baseColor,sleeveTex(slPat)??undefined)):slMat);
-      mSl.castShadow=mSl.receiveShadow=tailored;
+      const mSl = new THREE.Mesh(gSl, slMat);
       mSl.userData.characterSleeve = true;
       mSl.userData.sleeveSide = side;
       mSl.userData.shoulderAnchor = sh.clone();
@@ -493,14 +529,165 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
     const { base, dir } = hangingAxis(jt, c, sty.width ?? 1), o = sword(c.sheath, c.grip, env.light);
     o.position.copy(base); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); g.add(o);
   }
-  // A tightly folded thigh can leave the fabric along the inside of the bend.
-  // Start the visible ink just inside the hem, retaining the solved knee and ankle.
-  const startFrac = sty.shorts && sty.shorts.trimToCuff
-    ? THREE.MathUtils.clamp(sty.shorts.lengthFrac ?? .76,.42,.94)-.04 : 0;
-  stroke(gt, bg, [jt.hipR.clone().lerp(jt.kneeR,startFrac), jt.kneeR, jt.ankleR], M.stroke, ink);
-  stroke(gt, bg, [jt.hipL.clone().lerp(jt.kneeL,startFrac), jt.kneeL, jt.ankleL], M.stroke, ink);
+  stroke(gt, bg, [jt.hipR, jt.kneeR, jt.ankleR], M.stroke, ink);
+  stroke(gt, bg, [jt.hipL, jt.kneeL, jt.ankleL], M.stroke, ink);
   stroke(gt, bg, [jt.ankleR, jt.toeR], M.stroke * 1.1, ink);
   stroke(gt, bg, [jt.ankleL, jt.toeL], M.stroke * 1.1, ink);
+
+  // --- 3D upper-leg shorts / pant-leg sleeves mounted to each upper-thigh IK bone (matches SleeveSpec!) ---
+  if (sty.shorts) {
+    const shSpec = sty.shorts;
+    let baseCol = shSpec.color;
+    if (!baseCol && sty.clothes) {
+      const lowBand = sty.clothes.find((l) => l.t === "band" && l.s0 <= 0.05) as { color?: string } | undefined;
+      baseCol = lowBand?.color ?? "#243B64";
+    }
+    const shPat = {
+      baseColor: baseCol ?? "#243B64",
+      cuffColor: shSpec.hemColor,
+      cuffFrac: shSpec.hemColor ? (shSpec.hemFrac ?? 0.16) : 0,
+      folds: Boolean(c3d),
+      stitch: Boolean(c3d),
+      isShorts: true,
+    };
+    const shMat = once(`shorts|${JSON.stringify(shPat)}|${kl}`, () => {
+      const tex = sleeveTex(shPat);
+      return paintMat({
+        color: shPat.baseColor,
+        map: tex ?? undefined,
+        bumpMap: clothBump,
+        bumpScale: clothBump ? clothBumpScale * 0.65 : 0,
+        // Exact shader match with torso pelvis band so pelvis + shorts legs read as ONE unified garment!
+        shade: [0.68, 0.62, 0.78],
+        bright: 0.055,
+        rim: 0.12,
+        sheen: 0,
+        roughness: 0.88,
+        paint: c3d ? 0.22 : 0.55,
+        light: env.light,
+      });
+    });
+    const shLenFrac = Math.max(0.38, Math.min(0.95, shSpec.lengthFrac ?? 0.68));
+    const rHip = shSpec.hipRadius ?? 0.184;
+    const rHem = shSpec.hemRadius ?? 0.138;
+    const shInkW = Math.min(0.019, shSpec.inkWidth ?? 0.019);
+    const pelvisMid = jt.spine(0.18).p;
+    const legPairs: Array<["R" | "L", THREE.Vector3, THREE.Vector3, THREE.Vector3]> = [
+      ["R", jt.hipR, jt.kneeR, jt.ankleR],
+      ["L", jt.hipL, jt.kneeL, jt.ankleL],
+    ];
+    for (const [side, hi, kn, an] of legPairs) {
+      // Tuck leg-sleeve root high & smoothly into pelvis so shorts flow as one continuous garment!
+      const rootIn = hi.clone().lerp(pelvisMid, 0.44);
+      rootIn.y += 0.04;
+      const legCurve = new THREE.CatmullRomCurve3([hi, kn, an], false, "centripetal");
+      const tEnd = Math.min(0.48, shLenFrac * 0.46);
+      const lPts = [
+        rootIn,
+        hi.clone(),
+        legCurve.getPoint(tEnd * 0.38),
+        legCurve.getPoint(tEnd * 0.72),
+        legCurve.getPoint(tEnd),
+      ];
+      const gLg = sleeveGeo(lPts, rHip, rHem, 0, 16, 18, false);
+      const gLgInk = sleeveGeo(lPts, rHip, rHem, shInkW, 16, 18, true);
+      trash.push(gLg, gLgInk);
+      const mLg = new THREE.Mesh(gLg, shMat);
+      mLg.userData.characterShorts = true;
+      mLg.userData.shortsSide = side;
+      const mLgInk = new THREE.Mesh(gLgInk, inkInner);
+      const hemPos = lPts[lPts.length - 1];
+      const hemDir = hemPos.clone().sub(lPts[lPts.length - 2]).normalize();
+      const hemRimGeo = new THREE.TorusGeometry(rHem + 0.002, 0.015, 8, 20);
+      const hemCap = shortsCuffInterior(jt, side, hemPos, rHem, hemDir);
+      trash.push(hemRimGeo, hemCap.geometry, hemCap.material);
+      const hemQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), hemDir);
+      const hemRim = new THREE.Mesh(hemRimGeo, ink);
+      hemRim.position.copy(hemPos);
+      hemRim.quaternion.copy(hemQ);
+      g.add(mLg, mLgInk, hemRim, hemCap);
+    }
+  }
+
+  // --- 3D Sculptural Clothing Relief (Collar System V2 + Hem Overhang, Raised Belt + Buckle, Chest Pocket, Bimpo, Grad Medals) ---
+  if (c3d) {
+    const cMotion: HairMotionInput = { ...(pose.head?.hairMotion ?? {}), swing: pose.head?.swing ?? 0 };
+    const cloth3dGrp = buildClothing3D(jt, c3d, sty.width ?? 1, env.light, cMotion, {
+      pose,
+      clothesLayers: sty.clothes,
+      debug: env.collarDebug,
+    });
+    if (Array.isArray(cloth3dGrp.userData.trash)) {
+      trash.push(...(cloth3dGrp.userData.trash as THREE.BufferGeometry[]));
+    }
+    g.userData.collarCollisionMetrics = cloth3dGrp.userData.collarCollisionMetrics;
+    g.add(cloth3dGrp);
+  }
+
+  // --- 3D School ID Card on Lanyard with Spring-Damper Pendulum Sway Physics (cleanly layered OVER polo collar!) ---
+  if (sty.schoolId) {
+    const idSpec = sty.schoolId;
+    const idScale = idSpec.size ?? 1.0;
+    const lanCol = idSpec.lanyardColor ?? "#C82D2A";
+    const neckF = frame(jt, 0.96);
+    const chestR = (M.rtop * 0.99 + 0.036) * (sty.width ?? 1);
+    const [swLat, swFwd] = pose.idSway ?? [0, 0];
+
+    const idGrp = new THREE.Group();
+    idGrp.userData.schoolIdLanyard = true;
+    const lanMat = once(`lanyard|${lanCol}|${kl}`, () =>
+      paintMat({ color: lanCol, shade: [0.65, 0.55, 0.65], bright: 0.05, rim: 0.1, roughness: 0.86, light: env.light })
+    );
+    const idFrontMat = once(`schoolId|${JSON.stringify(idSpec)}|${kl}`, () =>
+      paintMat({ map: schoolIdTex(idSpec), shade: [0.85, 0.85, 0.9], bright: 0.04, rim: 0.06, roughness: 0.45, light: env.light })
+    );
+    const clipMat = once(`idClip|${kl}`, () =>
+      paintMat({ color: "#C8D0DA", shade: [0.6, 0.65, 0.72], bright: 0.15, rim: 0.2, light: env.light })
+    );
+
+    // Anchor cleanly on upper chest surface so lanyard drapes smoothly OVER the polo shirt & below collar fold!
+    const collarFront = neckF.p.clone().addScaledVector(neckF.e1, chestR * 0.96);
+    const lanPivot = new THREE.Group();
+    lanPivot.position.copy(collarFront);
+    const basisM = new THREE.Matrix4().makeBasis(neckF.e2, neckF.tan, neckF.e1);
+    lanPivot.quaternion.setFromRotationMatrix(basisM);
+    lanPivot.rotateZ(swLat);
+    lanPivot.rotateX(-0.04 + swFwd);
+
+    // V-shaped 3D lanyard ribbons emerging cleanly OVER the polo collar outer slope & resting flat on chest!
+    for (const sgn of [-1, 1]) {
+      const strapPts = [
+        new THREE.Vector3(sgn * 0.138, 0.048, -0.025),
+        new THREE.Vector3(sgn * 0.102, -0.042, 0.032),
+        new THREE.Vector3(sgn * 0.018, -0.22 * idScale, 0.042),
+      ];
+      const strapGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(strapPts), 10, 0.012, 6, false);
+      trash.push(strapGeo);
+      lanPivot.add(new THREE.Mesh(strapGeo, lanMat));
+    }
+    // Silver lanyard clip
+    const clipGeo = new THREE.BoxGeometry(0.040 * idScale, 0.034 * idScale, 0.020 * idScale);
+    trash.push(clipGeo);
+    const clipMesh = new THREE.Mesh(clipGeo, clipMat);
+    clipMesh.position.set(0, -0.235 * idScale, 0.040);
+    lanPivot.add(clipMesh);
+
+    // Beveled 3D plastic School ID card + thin dark ink shell resting cleanly over chest
+    const cardW = 0.185 * idScale;
+    const cardH = 0.258 * idScale;
+    const cardD = 0.016 * idScale;
+    const cardGeo = new THREE.BoxGeometry(cardW, cardH, cardD);
+    const cardInkGeo = new THREE.BoxGeometry(cardW + 0.018, cardH + 0.018, cardD + 0.010);
+    trash.push(cardGeo, cardInkGeo);
+    const cardMesh = new THREE.Mesh(cardGeo, idFrontMat);
+    cardMesh.position.set(0, -0.235 * idScale - cardH * 0.52, 0.044);
+    const cardInk = new THREE.Mesh(cardInkGeo, inkInner);
+    cardInk.position.copy(cardMesh.position);
+    lanPivot.add(cardMesh, cardInk);
+
+    idGrp.add(lanPivot);
+    g.add(idGrp);
+  }
   const ball = once("ball", () => new THREE.SphereGeometry(1, 12, 8)), ballFine = once("ballF", () => new THREE.SphereGeometry(1, 24, 16));
   for (const p of sty.hook ? [jt.handR] : [jt.handR, jt.handL]) { const m = new THREE.Mesh(ballFine, handMat); m.position.copy(p); m.scale.setScalar(M.hand * ((p === jt.handR && rR) || (p === jt.handL && rL) ? pose.rubber?.fist ?? 1 : 1)); g.add(m); }   // bigger rubber fist if asked for
   if (sty.hook) {   // hook: comes out of the forearm and its curve lies flat to the camera
@@ -539,7 +726,9 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
 
   // --- head: white ball, pushed towards the camera so it covers the top of the torso (closed ink ring, no neck) ---
   const toCam = cam.clone().sub(jt.head); const dist = toCam.length(); toCam.normalize();
-  const BIAS = 0.42, kc = 1 - BIAS / dist;
+  // Retain projected head size while freeing the near side for hand-to-face acting.
+  const BIAS = .42 - .085 * THREE.MathUtils.clamp(pose.faceContact ?? 0,0,1);
+  const kc = 1 - BIAS / dist;
   const head = new THREE.Group();
   head.position.copy(jt.head).addScaledVector(toCam, BIAS); head.scale.setScalar(kc);
   const headTurn = pose.head?.turn ?? pose.turn;
@@ -553,23 +742,64 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
   ring.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xf0, yf0, toCam)); g.add(ring);
   // skin: irregular ball facing the camera (the head outline does not turn with the body)
   const skin = new THREE.Mesh(once(`gSkin|${seed}`, () => skinGeo(seed)), skinMat); skin.position.copy(head.position); skin.scale.setScalar(kc); skin.quaternion.copy(ring.quaternion); g.add(skin);
-  // bandana: cap with polka dots, gradient and a sheen patch; ink edge; knot at the back
-  if(sty.hairGlb||sty.hair){
-    const hair=sty.hairGlb?hairGlbAt(sty.hairGlb,motionFrame):makeAnyHair(sty.hair!,env.light,motionFrame);
-    const generated=!sty.hairGlb&&hair.userData.hairPreset?.startsWith("anime3d_");
-    if(sty.headprop)tuckCrown(hair,sty.headprop);
-    if(generated||sty.headprop)trackParts(hair,generated);
-    head.add(hair);
-    if(generated||sty.hairGlb){
-      // A native shadow receiver for the sculpted locks, with the ink and face kept separate.
-      (skin as THREE.Mesh).material=once("pbr-skin|"+sty.skin,()=>new THREE.MeshStandardMaterial({
-        color:sty.skin,roughness:.92,envMapIntensity:.76}));
-      skin.receiveShadow=true;
-    }
+  // Real 3D forehead cast-shadow receiver shell (receives PCFSoftShadowMap from volumetric 3D bangs & hat brims without altering skin paintMat!)
+  if (sty.hair || sty.hairGlb || sty.headprop) {
+    const skinShadowMat = once("skinForeheadShadow", () => new THREE.ShadowMaterial({
+      color: new THREE.Color("#2D181E"),
+      opacity: 0.28,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }));
+    const skinShadow = new THREE.Mesh(skin.geometry, skinShadowMat);
+    skinShadow.position.copy(head.position);
+    skinShadow.scale.setScalar(kc * 1.004);
+    skinShadow.quaternion.copy(ring.quaternion);
+    skinShadow.receiveShadow = true;
+    skinShadow.castShadow = false;
+    skinShadow.renderOrder = 3;
+    skinShadow.userData.foreheadShadowReceiver = true;
+    g.add(skinShadow);
   }
-  if(sty.headprop)head.add(trackParts(makeHeadprop(sty.headprop,motionFrame)));
-  else if (sty.hat) { const o = makeHat(sty.hat, env.light); o.position.y += pose.head?.hatY ?? 0; o.rotation.x += pose.head?.hatTilt ?? 0; head.add(o); }
-  if (!sty.headprop&&sty.hat === undefined) {
+  // bandana: cap with polka dots, gradient and a sheen patch; ink edge; knot at the back
+  // HairDeck .glb (when preloaded) or upgraded true 3D anime / UV hair cards with deterministic spring-sway!
+  const hairMotion: HairMotionInput = { ...(pose.head?.hairMotion ?? {}), swing: pose.head?.swing ?? 0 };
+  const glbHair = sty.hairGlb
+    ? getPreloadedHairGlb(
+        sty.hairGlb,
+        { hairScale: sty.hairScale, hairOffset: sty.hairOffset, hairInkWidth: sty.hairInkWidth },
+        hairMotion
+      )
+    : null;
+  const hairObj = glbHair ?? (sty.hair ? makeAnyHair(sty.hair, env.light, hairMotion) : null);
+  if (hairObj) {
+    if (sty.headprop) {
+      // Zero-Clipping Crown Tuck Rule: compress crown hair strictly inside hat dome while preserving bangs/sides/nape!
+      tuckHairUnderHeadprop(hairObj, getHeadpropTuckZone(sty.headprop));
+    }
+    // These meshes are rebuilt for the sampled pose. Only the strand map is shared.
+    if(hairObj.userData.sikapHair){
+      const owned=new Set<THREE.BufferGeometry|THREE.Material>();
+      hairObj.traverse(o=>{
+        if(o instanceof THREE.Mesh){
+          owned.add(o.geometry);
+          for(const material of [o.material].flat())owned.add(material);
+        }
+      });
+      trash.push(...owned);
+    }
+    head.add(hairObj);
+  }
+  if (sty.headprop) {
+    const hp = makeHeadprop(sty.headprop, env.light, hairMotion);
+    hp.position.y += pose.head?.hatY ?? 0;
+    hp.rotation.x += pose.head?.hatTilt ?? 0;
+    head.add(hp);
+  }
+  if (sty.hat) { const o = makeHat(sty.hat, env.light); o.position.y += pose.head?.hatY ?? 0; o.rotation.x += pose.head?.hatTilt ?? 0; head.add(o); }
+  if (sty.hat === undefined && !sty.headprop) {
     const bandanaMat = once(`band|${sty.bandana}|${kl}`, () => paintMat({ map: bandanaTex(sty.bandana, sty.dots, CAP_R, CAP_THETA, limBandanaU), shade: [0.72, 0.56, 0.62], bright: 0.04, rim: 0.1, sheen: 0.5, paint: 1, light: env.light }));
     const bandanaPlainMat = once(`bandP|${sty.bandana}|${kl}`, () => paintMat({ color: sty.bandana, shade: [0.72, 0.56, 0.62], bright: 0.04, rim: 0.1, paint: 1, light: env.light }));
     const bandana = new THREE.Group(); bandana.position.y = CAP_Y + (pose.head?.hatY ?? 0); bandana.rotation.x = CAP_TILT + (pose.head?.hatTilt ?? 0); head.add(bandana);
@@ -641,22 +871,10 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
     // with the camera closer than ~1.2 D to the head the face layer sat <0.05 m from the lens and the near plane clipped it:
     //  the face vanished. Now the layer never comes closer than 0.2 D (0.1 m) to the camera, without going behind the front of the head (≈ kc·(dist − 0.52)); the size on screen does not change.
     const AHEAD = 0.57, dCam = Math.max(dist - (BIAS + AHEAD), Math.min(0.2, 0.6 * kc * (dist - 0.52))), kf = dCam / dist;
-    const face = new THREE.Mesh<THREE.BufferGeometry>(once("gFace", () => new THREE.PlaneGeometry(1.05, 1.05)), mat);
+    const face = new THREE.Mesh(once("gFace", () => new THREE.PlaneGeometry(1.05, 1.05)), mat);
     face.position.copy(jt.head).addScaledVector(toCam, dist - dCam); face.scale.setScalar(kf);
     const yf = jt.headAxis.clone().addScaledVector(toCam, -jt.headAxis.dot(toCam)).normalize(), xf = new THREE.Vector3().crossVectors(yf, toCam);
     face.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xf, yf, toCam));
-    if (sty.surfaceFace) {
-      // Project the same artwork onto the skin so a nearer arm occludes even the chin.
-      const geo=skin.geometry.clone(), pos=geo.attributes.position;
-      trash.push(geo);
-      for(let i=0;i<pos.count;i++){
-        const w=1.05*(1-pos.getZ(i)/dist);
-        geo.attributes.uv.setXY(i,.5+pos.getX(i)/w,.5+pos.getY(i)/w);
-      }
-      face.geometry=geo;
-      face.position.copy(skin.position); face.scale.copy(skin.scale);
-      mat.polygonOffset=true; mat.polygonOffsetUnits=-2; mat.polygonOffsetFactor=-1;
-    }
     face.renderOrder = 5; g.add(face);
     if (pose.face.cigar && (pose.face.cigar.nose ?? 0) > 0.01) {   // smoke out of the nose: two jets that drop and open out
       const pu = pose.face.cigar, nz = pu.nose!, th = once("blobTex", () => blobTex()), b0 = face.position.clone().addScaledVector(xf, ((sg * slide) / 2) * kf).addScaledVector(yf, -((pose.face.eyesY ?? 0) + (pose.head?.faceY ?? 0) + 0.125) * kf);
@@ -713,7 +931,6 @@ export function buildCharacter(pose: Pose3, sty: Style3, env: Env): THREE.Group 
     g.add(m);
   } else blob(mx + (lx / ll) * 0.22, mz + (lz / ll) * 0.22, 1.5 - height * 0.15, 0.8, 1);
   // Dedicated tight soft elliptical contact shadow directly under each planted IK foot (oriented along ankle->toe!)
-  g.userData.plantedFootCount=[jt.ankleR,jt.ankleL].filter(p=>p.y-y0<=.045).length;
   for (const [t, p] of [[jt.ankleR, jt.toeR], [jt.ankleL, jt.toeL]] as const) {
     const h = Math.max(0, t.y - y0);
     if (h > 0.35) continue;

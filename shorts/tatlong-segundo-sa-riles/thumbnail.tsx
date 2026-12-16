@@ -3,7 +3,7 @@ import * as T from "three";
 import {AbsoluteFill,Img,staticFile} from "remotion";
 import {FilmStage,type SetBuilder} from "../../engine/FilmStage";
 import {type Pose3,type V3,DIM} from "../../kit/character/skeleton";
-import {buildCharacter,disposeCharacter} from "../../kit/character/build";
+import {buildCharacter,disposeCharacter} from "../../kit/cinema/build";
 import {ThumbnailFocusPass,thumbnailOval} from "../../kit/anime_mode";
 import {createTelltaleLook,inkGraphicObject} from "../../kit/telltale_look";
 import {setSky} from "../../kit/light";

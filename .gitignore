@@ -26,3 +26,5 @@ shorts/*/voice_tl.wav
 public/audio/showcase_voice_en.wav
 Thumbs.db
 .DS_Store
+
+build/

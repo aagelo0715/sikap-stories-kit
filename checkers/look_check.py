@@ -170,7 +170,7 @@ def main():
         description="Check overexposure (>35% near-white), CIELAB look targets, and 1-fps retention change.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    ap.add_argument("source", help="PNG frames directory or rendered MP4 video")
+    ap.add_argument("source", help="JPG/PNG still, PNG frames directory or rendered MP4 video")
     ap.add_argument("--out", required=True, help="Output folder for look_report.json and retention_1fps.jpg")
     ap.add_argument("--fps", type=float, default=30.0, help="Frame rate when reading a PNG folder (default 30)")
     ap.add_argument("--mode", choices=["wide", "macro", "night"], default="wide",
@@ -185,7 +185,10 @@ def main():
     a = ap.parse_args()
 
     os.makedirs(a.out, exist_ok=True)
-    if os.path.isdir(a.source):
+    if a.source.lower().endswith((".jpg", ".jpeg", ".png")):
+        with Image.open(a.source) as still:
+            samples = [(0.0, 0, np.asarray(still.convert("RGB")))]
+    elif os.path.isdir(a.source):
         samples = load_frames_from_dir(a.source, a.fps, every_sec=1.0)
     else:
         samples = load_frames_from_video(a.source, every_sec=1.0)

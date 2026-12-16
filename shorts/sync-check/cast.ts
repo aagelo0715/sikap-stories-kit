@@ -1,7 +1,7 @@
-import type {Style3} from "../../kit/character/build";
+import type {Style3} from "../../kit/cinema/build";
 import type {AnimeHair} from "../../kit/character/anime_hair";
-import type {HeadpropSpec} from "../../kit/character/headprops";
-import type {Wardrobe} from "../../kit/character/clothes";
+import type {HeadpropSpec} from "../../kit/cinema/headprops";
+import type {Wardrobe} from "../../kit/cinema/clothes";
 import {local,type Pose3,type V3} from "../../kit/character/skeleton";
 const cast:[AnimeHair,Wardrobe["collar"],string,string,string,HeadpropSpec?][]=[
   ["anime3d_curtain_wolf","polo_collar","#fff3df","#194473","#302438"],

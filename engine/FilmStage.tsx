@@ -9,7 +9,9 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { buildCharacter, disposeCharacter, type Env } from "../kit/character/build";
 import { applySiteLight } from "../kit/character/paint";
-import {loadHairGlb} from "../kit/character/hair_deck";
+import { buildCharacter as buildCinemaCharacter } from "../kit/cinema/build";
+import { loadHairGlb } from "../kit/character/hair_deck";
+import {preloadHairGlb} from "../kit/character/hair";
 import { addSkeletonOverlay, skeletonDebugDefault } from "../kit/character/debug";
 import type { FilmSpec, ShotSpec } from "./schema";
 import { evaluateFilmFrame } from "./film_engine";
@@ -20,7 +22,7 @@ import { defaultCharacterRegistry } from "./characters/registry";
 import { BrandedTitleCard, createVfx3dSystem, VfxOverlay2D, type Vfx3dSystem } from "./vfx/effects";
 import { GPU_PROFILES, inspectWebGlAdapter } from "./gpu/profile";
 import { CenteredCaptions } from "../kit/Captions";
-import { LightweightBokehOverlay } from "../kit/dof_bokeh";
+import { createCinemaPostFx, type CinemaPostFx } from "../kit/postfx";
 import type { V3 } from "../kit/character/skeleton";
 
 export type FilmStageProps = {
@@ -34,6 +36,7 @@ export type FilmStageProps = {
 };
 
 interface MountedShotRig {
+  postfx: CinemaPostFx;
   classroom: ClassroomRig | null;
   lighting: CinematicLightRig;
   charsGroup: THREE.Group;
@@ -92,7 +95,12 @@ const ShotCanvasInner: React.FC<{
     const vfx3d = createVfx3dSystem(profile.maxVfxParticles);
     scene.add(vfx3d.group);
 
+    // Keep the stage to one composer. The full set builders own their own pipelines.
+    const postfx = createCinemaPostFx(gl, scene, cam, {
+      enableDof: false, enableBloom: false, vignette: .13,
+    });
     return {
+      postfx,
       classroom,
       lighting,
       charsGroup,
@@ -104,6 +112,7 @@ const ShotCanvasInner: React.FC<{
           scene.remove(classroom.root);
           classroom.dispose();
         }
+        postfx.dispose();
         lighting.dispose();
         scene.remove(charsGroup, propsGroup, vfx3d.group);
         for (const pm of propMeshes.values()) pm.dispose();
@@ -113,18 +122,35 @@ const ShotCanvasInner: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, gl, shot.shotId, shot.environment, shot.lighting, profile.id]);
 
+  // Positive priority replaces R3F's default draw, including explicit Remotion seeks.
+  useFrame(() => {
+    const c = evalFrame.camera;
+    if (!c) return;
+    const hero = evalFrame.characters.get(shot.camera.subjectId ?? "")?.worldHead ?? c.target;
+    rig.postfx.update({camera: cam, heroWorldPos: new THREE.Vector3(...hero),
+      whipBlurVec: c.whipBlurVec, whipBlurStrength: c.whipBlurStrength});
+    rig.postfx.render();
+  }, 1);
+
   // Hold render until HDRI environment map has loaded, then advance WebGL frame
   const [readyHandle] = useState(() => delayRender(`film-engine:${shot.shotId}`));
   const clearedRef = useRef(false);
-  const decks=useMemo(()=>shot.characters.map(c=>defaultCharacterRegistry.resolveStyle(c.characterId,c.wardrobeId).hairGlb)
-    .filter(Boolean),[shot]);
+  const decks=useMemo(()=>shot.characters.map(c=>defaultCharacterRegistry.resolveStyle(c.characterId,c.wardrobeId))
+    .filter(style => style.hairGlb),[shot]);
   const [hairReady,setHairReady]=useState(!decks.length);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       if(decks.length){
-        try{await Promise.all(decks.map(spec=>loadHairGlb(spec)));}
+        try {
+          await Promise.all(decks.map(async (style) => {
+            if (style.renderer === "cinema") return loadHairGlb(style.hairGlb!);
+            const {hairGlb, hairScale, hairOffset, hairInkWidth} = style;
+            const hair = await preloadHairGlb(hairGlb!, {hairScale, hairOffset, hairInkWidth});
+            if (!hair) throw new Error("Cannot load hair model " + hairGlb);
+          }));
+        }
         catch(error){if(!cancelled)cancelRender(error);return;}
         if(!cancelled)setHairReady(true);
       }
@@ -187,23 +213,24 @@ const ShotCanvasInner: React.FC<{
     const camD = rig.charsGroup.worldToLocal(cam.position.clone());
     const keyDir = rig.lighting.kitLight.sunDir;
     const env: Env = {
-      frame:evalFrame.globalFrame,
       cam: [camD.x, camD.y, camD.z],
       light: [keyDir.x, keyDir.y, keyDir.z],
       ground: 0,
       shadow: preset.characterSite.shadowColor,
       shadowStrength: preset.characterSite.shadowStrength,
       shadowLength: preset.characterSite.shadowLength,
-      site: { color: preset.characterSite.color, ambient: preset.characterSite.ambient },
+      site: { linearOutput: true, color: preset.characterSite.color, ambient: preset.characterSite.ambient },
     };
 
     const built: THREE.Group[] = [];
     const charHeads = new Map<string, V3>();
     for (const [charId, cf] of evalFrame.characters) {
       const style = defaultCharacterRegistry.resolveStyle(charId, cf.wardrobeId);
-      const g = buildCharacter(cf.pose, style, env);
+      const g = style.renderer === "cinema"
+        ? buildCinemaCharacter(cf.pose, style, {...env, frame: evalFrame.globalFrame})
+        : buildCharacter(cf.pose, style, env);
       if (skeleton) addSkeletonOverlay(g);
-      applySiteLight(g, { color: preset.characterSite.color, ambient: preset.characterSite.ambient });
+      applySiteLight(g, env.site);
       rig.charsGroup.add(g);
       built.push(g);
       charHeads.set(charId, cf.worldHead);
@@ -311,6 +338,19 @@ export const FilmStage: React.FC<FilmStageProps> = ({ film, captions, skeleton, 
 
   const shot = evalFrame.shot;
   const lightPreset = LIGHTING_PRESETS[shot.lighting];
+  const heads = new Map<string, {x:number; y:number}>();
+  if (evalFrame.camera && shot.vfx.some(c => c.enabled)) {
+    const c = evalFrame.camera;
+    const lens = new THREE.PerspectiveCamera(c.fov,film.width/film.height,.05,250);
+    lens.position.set(...c.pos);
+    lens.lookAt(...c.target);
+    lens.rotateZ(-THREE.MathUtils.degToRad(c.roll));
+    lens.updateMatrixWorld();
+    for (const [id, actor] of evalFrame.characters) {
+      const p = new THREE.Vector3(...actor.worldHead).project(lens);
+      if (Math.abs(p.z)<=1) heads.set(id,{x:(p.x+1)/2,y:(1-p.y)/2});
+    }
+  }
   const showCaptions = captions ?? film.captions ?? false;
 
   return (
@@ -332,8 +372,7 @@ export const FilmStage: React.FC<FilmStageProps> = ({ film, captions, skeleton, 
           requireHardwareGpu={requireHardwareGpu}
         />}
       </ThreeCanvas>
-      {!setReview && !motionSet && <LightweightBokehOverlay frame={evalFrame.localFrame} strength={0.28} vignette={0.20} />}
-      <VfxOverlay2D frame={evalFrame.localFrame} cues={shot.vfx ?? []} />
+      <VfxOverlay2D heads={heads} heroId={shot.camera.subjectId} frame={evalFrame.localFrame} cues={shot.vfx ?? []} />
       {showCaptions && <CenteredCaptions frame={evalFrame.localFrame} lines={[evalFrame.activeDialogueWords]} yFrac={0.70} fontSize={74} />}
     </AbsoluteFill>
   );

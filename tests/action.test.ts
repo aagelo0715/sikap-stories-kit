@@ -3,7 +3,7 @@ import {checkActionPose,checkGraphicMaps} from "../checkers/action_gate";
 import {graphicLights,graphicMaterial,inkGraphicObject} from "../kit/telltale_look";
 import {createActionFx} from "../kit/action_fx";
 import {sprintLean,vaultJump,diveCatchRoll} from "../kit/character/acting";
-import {buildCharacter,disposeCharacter,type Style3} from "../kit/character/build";
+import {buildCharacter,disposeCharacter,type Style3} from "../kit/cinema/build";
 import {solvePose} from "../kit/character/skeleton";
 import {attachPingga,pinggaSockets} from "../kit/grip";
 import {evaluateAnimeMode,applyActionCamera} from "../kit/anime_mode";

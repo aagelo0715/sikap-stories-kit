@@ -1,4 +1,4 @@
-import type {BakeSpec} from "../../kit/physics_bake";
+import type {BakeSpec} from "../../kit/cinema/physics_bake";
 // A small joint and contact fixture, separate from episode lock files.
 export const exampleBake:BakeSpec={
   frames:48,prerollFrames:60,timeScale:f=>f>=16&&f<27?.25:1,
